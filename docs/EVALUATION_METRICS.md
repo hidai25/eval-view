@@ -57,10 +57,11 @@ a 50/100 score with no file write. The contract must be binary.
 
 ```yaml
 # .evalview/config.yaml
-weights:
-  tool_accuracy: 0.4
-  output_quality: 0.4
-  sequence_correctness: 0.2
+scoring:
+  weights:
+    tool_accuracy: 0.4
+    output_quality: 0.4
+    sequence_correctness: 0.2
 ```
 
 ### Per-Test Configuration
@@ -68,10 +69,12 @@ weights:
 ```yaml
 # tests/test-cases/my-test.yaml
 name: "My Test"
-weights:
-  tool_accuracy: 0.5
-  output_quality: 0.3
-  sequence_correctness: 0.2
+thresholds:
+  min_score: 70
+  weights:
+    tool_accuracy: 0.5
+    output_quality: 0.3
+    sequence_correctness: 0.2
 ```
 
 ---
