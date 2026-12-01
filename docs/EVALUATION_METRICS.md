@@ -68,7 +68,11 @@ scoring:
 
 ```yaml
 # tests/test-cases/my-test.yaml
-name: "My Test"
+name: "Order status lookup"
+input:
+  query: "What's the status of order 123?"
+expected:
+  tools: [lookup_order]
 thresholds:
   min_score: 70
   weights:
