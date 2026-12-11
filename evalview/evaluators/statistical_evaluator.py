@@ -63,16 +63,9 @@ def compute_statistical_metrics(
     p75 = percentile(sorted_values, 75)
     p95 = percentile(sorted_values, 95)
 
-    # Confidence interval (using t-distribution approximation for small samples)
-    # For simplicity, using normal approximation with z-scores
-    z_scores = {
-        0.90: 1.645,
-        0.95: 1.96,
-        0.99: 2.576,
-    }
-    z = z_scores.get(confidence_level, 1.96)
-
+    # Two-sided confidence interval using the normal approximation.
     if n > 1:
+        z = -statistics.NormalDist().inv_cdf((1 - confidence_level) / 2)
         margin = z * (std_dev / math.sqrt(n))
         ci_lower = mean - margin
         ci_upper = mean + margin
