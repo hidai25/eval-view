@@ -2,6 +2,7 @@
 
 import pytest
 from datetime import datetime
+from math import isfinite, nextafter
 
 from evalview.core.types import (
     VarianceConfig,
@@ -41,16 +42,31 @@ class TestComputeStatisticalMetrics:
         assert stats.max_value == 90.0
         assert stats.median == 80.0
 
-    def test_confidence_interval(self):
-        """Test confidence interval computation."""
-        values = [75, 76, 77, 78, 79, 80, 81, 82, 83, 84]
-        stats = compute_statistical_metrics(values, confidence_level=0.95)
+    @pytest.mark.parametrize(
+        ("level", "lower", "upper"),
+        [
+            (0.50, 76.1058, 83.8942),
+            (0.80, 72.6010, 87.3990),
+            (0.95, 68.6841, 91.3159),
+            (0.99, 65.1284, 94.8716),
+        ],
+    )
+    def test_confidence_interval_uses_configured_level(self, level, lower, upper):
+        config = VarianceConfig(confidence_level=level)
+        stats = compute_statistical_metrics([70, 80, 90], config.confidence_level)
 
-        # Mean should be 79.5
-        assert stats.mean == 79.5
-        # CI should contain the mean
-        assert stats.confidence_interval_lower < stats.mean
-        assert stats.confidence_interval_upper > stats.mean
+        assert stats.confidence_level == level
+        assert stats.confidence_interval_lower == lower
+        assert stats.confidence_interval_upper == upper
+
+    def test_confidence_interval_near_one(self):
+        level = nextafter(1.0, 0.0)
+        stats = compute_statistical_metrics([70, 80, 90], confidence_level=level)
+
+        assert isfinite(stats.confidence_interval_lower)
+        assert isfinite(stats.confidence_interval_upper)
+        assert stats.confidence_interval_lower < 50
+        assert stats.confidence_interval_upper > 110
 
     def test_single_value(self):
         """Test with single value (std dev should be 0)."""
