@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 
 from click.testing import CliRunner
 
@@ -531,7 +532,7 @@ def test_check_auto_generates_html_report_on_failures(monkeypatch, tmp_path):
     result = runner.invoke(check, ["tests"])
 
     assert result.exit_code == 1
-    assert called["path"] == ".evalview/latest-check.html"
+    assert called["path"] == str(Path(".evalview") / "latest-check.html")
     assert called["effective"] is False
     assert called["active_tags"] == []
     assert called["test_metadata"]["sample"]["tags"] == []
