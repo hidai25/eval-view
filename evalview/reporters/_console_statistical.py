@@ -137,7 +137,7 @@ class StatisticalReporterMixin:
 
         # Mean with CI
         ci_str = f"[{stats.confidence_interval_lower:.{precision}f}, {stats.confidence_interval_upper:.{precision}f}]"
-        ci_pct = int(stats.confidence_level * 100)
+        ci_pct = f"{stats.confidence_level * 100:.15g}"
         table.add_row("Mean", fmt(stats.mean), f"[dim]{ci_pct}% CI: {ci_str}[/dim]")
 
         # Std Dev and Variance

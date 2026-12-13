@@ -279,3 +279,17 @@ class TestStatisticalEvaluator:
         assert stat_result.pass_rate == 0.9
         assert stat_result.passed is True  # 90% > 80% required
         assert stat_result.score_stats.mean > 80
+
+
+@pytest.mark.parametrize("level,label", [(0.58, "58%"), (0.975, "97.5%"), (0.95, "95%")])
+def test_statistics_table_confidence_label(level, label):
+    from rich.console import Console
+
+    from evalview.reporters.console_reporter import ConsoleReporter
+
+    reporter = ConsoleReporter()
+    reporter.console = Console(width=120, color_system=None)
+    stats = compute_statistical_metrics([70, 90], level)
+    with reporter.console.capture() as output:
+        reporter._print_statistics_table(stats, "Scores")
+    assert f"{label} CI:" in output.get()
