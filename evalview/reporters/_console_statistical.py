@@ -88,10 +88,13 @@ class StatisticalReporterMixin:
         # Flakiness assessment
         self._print_flakiness_panel(result.flakiness)
 
-        # Failure reasons (if any)
+        # The evaluator also records non-blocking confidence interval warnings here.
         if result.failure_reasons:
             self.console.print()
-            self.console.print("[bold red]Failure Reasons:[/bold red]")
+            if result.passed:
+                self.console.print("[bold yellow]Warnings:[/bold yellow]")
+            else:
+                self.console.print("[bold red]Failure Reasons:[/bold red]")
             for reason in result.failure_reasons:
                 self.console.print(f"  [yellow]• {reason}[/yellow]")
 
