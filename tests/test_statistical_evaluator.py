@@ -222,11 +222,9 @@ class TestComputeFlakinessScore:
 class TestStatisticalEvaluator:
     """Tests for StatisticalEvaluator class."""
 
-    def test_evaluate_from_results(self):
-        """Test computing stats from pre-existing results."""
-        evaluator = StatisticalEvaluator()
-
-        # Create mock results
+    @pytest.fixture
+    def run_results(self):
+        """Ten scored runs with one failed attempt."""
         results = []
         for i, (passed, score) in enumerate([
             (True, 85), (True, 82), (True, 88),
@@ -264,6 +262,11 @@ class TestStatisticalEvaluator:
                 timestamp=datetime.now(),
             ))
 
+        return results
+
+    def test_evaluate_from_results(self, run_results):
+        """Test computing stats from pre-existing results."""
+        evaluator = StatisticalEvaluator()
         test_case = TestCase(
             name="test",
             input=TestInput(query="test"),
@@ -271,7 +274,7 @@ class TestStatisticalEvaluator:
             thresholds=Thresholds(min_score=70, variance=VarianceConfig(runs=10, pass_rate=0.8)),
         )
 
-        stat_result = evaluator.evaluate_from_results(test_case, results)
+        stat_result = evaluator.evaluate_from_results(test_case, run_results)
 
         assert stat_result.total_runs == 10
         assert stat_result.successful_runs == 9
@@ -279,3 +282,49 @@ class TestStatisticalEvaluator:
         assert stat_result.pass_rate == 0.9
         assert stat_result.passed is True  # 90% > 80% required
         assert stat_result.score_stats.mean > 80
+
+    @pytest.mark.parametrize(
+        "min_score,required_rate,passed,heading",
+        [(79, 0.8, True, "Warnings:"), (70, 0.95, False, "Failure Reasons:")],
+    )
+    def test_summary_distinguishes_ci_warning_from_failure(
+        self, reporter, run_results, min_score, required_rate, passed, heading
+    ):
+        case = TestCase(
+            name="test",
+            input=TestInput(query="test"),
+            expected=ExpectedBehavior(),
+            thresholds=Thresholds(
+                min_score=min_score, variance=VarianceConfig(runs=10, pass_rate=required_rate)
+            ),
+        )
+        result = StatisticalEvaluator().evaluate_from_results(case, run_results)
+        assert result.passed is passed
+        with reporter.console.capture() as output:
+            reporter.print_statistical_summary(result)
+        text = output.get()
+        assert heading in text
+        if passed:
+            assert "CI lower bound" in text
+            assert "Failure Reasons:" not in text
+        else:
+            assert "below required" in text
+
+
+@pytest.fixture
+def reporter():
+    from rich.console import Console
+
+    from evalview.reporters.console_reporter import ConsoleReporter
+
+    reporter = ConsoleReporter()
+    reporter.console = Console(width=120, color_system=None)
+    return reporter
+
+
+@pytest.mark.parametrize("level,label", [(0.58, "58%"), (0.975, "97.5%"), (0.95, "95%")])
+def test_statistics_table_confidence_label(reporter, level, label):
+    stats = compute_statistical_metrics([70, 90], level)
+    with reporter.console.capture() as output:
+        reporter._print_statistics_table(stats, "Scores")
+    assert f"{label} CI:" in output.get()

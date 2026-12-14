@@ -88,10 +88,13 @@ class StatisticalReporterMixin:
         # Flakiness assessment
         self._print_flakiness_panel(result.flakiness)
 
-        # Failure reasons (if any)
+        # The evaluator also records non-blocking confidence interval warnings here.
         if result.failure_reasons:
             self.console.print()
-            self.console.print("[bold red]Failure Reasons:[/bold red]")
+            if result.passed:
+                self.console.print("[bold yellow]Warnings:[/bold yellow]")
+            else:
+                self.console.print("[bold red]Failure Reasons:[/bold red]")
             for reason in result.failure_reasons:
                 self.console.print(f"  [yellow]• {reason}[/yellow]")
 
@@ -137,7 +140,7 @@ class StatisticalReporterMixin:
 
         # Mean with CI
         ci_str = f"[{stats.confidence_interval_lower:.{precision}f}, {stats.confidence_interval_upper:.{precision}f}]"
-        ci_pct = int(stats.confidence_level * 100)
+        ci_pct = f"{stats.confidence_level * 100:.15g}"
         table.add_row("Mean", fmt(stats.mean), f"[dim]{ci_pct}% CI: {ci_str}[/dim]")
 
         # Std Dev and Variance
