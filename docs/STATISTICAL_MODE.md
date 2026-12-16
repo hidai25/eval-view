@@ -63,6 +63,8 @@ thresholds:
 - **Flakiness score** - 0 (stable) to 1 (flaky) with category labels
 - **Contributing factors** - Why the test is flaky (score variance, tool inconsistency, etc.)
 
+A run that raises an error or times out counts as a failed run. It lowers the pass rate, pass@k and pass^k, and the summary shows how many runs errored. It has no score, cost or latency, so those statistics cover only the runs that finished. The results JSON records `total_runs` and `errored_runs` for each test. With `--max-retries`, only a run that still fails after its retries is counted as errored. If every run errors, the test is reported as an execution error.
+
 ---
 
 ## Reliability Metrics: pass@k vs pass^k
@@ -118,7 +120,7 @@ Score Statistics:
 |--------|-------------|---------|
 | `runs` | Number of times to run the test | 10 |
 | `pass_rate` | Minimum percentage of runs that must pass | 0.8 (80%) |
-| `min_mean_score` | Minimum average score across all runs | Same as `min_score` |
+| `min_mean_score` | Minimum average score across the runs that finished | Same as `min_score` |
 | `max_std_dev` | Maximum allowed standard deviation | 15 |
 
 ---

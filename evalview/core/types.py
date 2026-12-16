@@ -1110,6 +1110,10 @@ class EvaluationResult(BaseModel):
     # ``evalview simulate``; None for normal check runs.
     simulation: Optional[SimulationResult] = None
 
+    # Run counts behind ``passed`` when the test ran in statistical mode; None otherwise.
+    total_runs: Optional[int] = None
+    errored_runs: Optional[int] = None  # Runs that raised or timed out, counted as failed
+
     @property
     def forbidden_tool_violations(self) -> List[str]:
         """Forbidden calls observed anywhere in this evaluation, including individual turns."""
@@ -1158,7 +1162,10 @@ class StatisticalEvaluationResult(BaseModel):
     passed: bool = Field(description="Whether the test passed statistical thresholds")
     total_runs: int = Field(description="Number of test executions")
     successful_runs: int = Field(description="Number of runs that passed individually")
-    failed_runs: int = Field(description="Number of runs that failed individually")
+    failed_runs: int = Field(description="Number of runs that did not pass, including errored runs")
+    errored_runs: int = Field(
+        default=0, ge=0, description="Failed runs that raised or timed out, so they have no score"
+    )
 
     # Statistical metrics for key measures
     score_stats: StatisticalMetrics = Field(description="Statistics for overall scores")
@@ -1188,7 +1195,9 @@ class StatisticalEvaluationResult(BaseModel):
     )
 
     # Individual run results (for detailed analysis)
-    individual_results: List[EvaluationResult] = Field(default_factory=list, description="Results from each run")
+    individual_results: List[EvaluationResult] = Field(
+        default_factory=list, description="Results from each run that finished"
+    )
 
     # Metadata
     timestamp: datetime = Field(description="When the statistical evaluation completed")
