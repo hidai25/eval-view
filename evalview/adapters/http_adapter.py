@@ -20,11 +20,21 @@ logger = logging.getLogger(__name__)
 
 
 class AgentConnectionError(Exception):
-    """Raised when connection to the agent endpoint fails."""
+    """Raised when connection to the agent endpoint fails.
 
-    def __init__(self, message: str, endpoint: str, error_type: str = "connection"):
+    ``retryable`` marks transient failures, which ``--max-retries`` runs again.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        endpoint: str,
+        error_type: str = "connection",
+        retryable: bool = False,
+    ):
         self.endpoint = endpoint
         self.error_type = error_type
+        self.retryable = retryable
         super().__init__(message)
 
     def __str__(self) -> str:
@@ -111,11 +121,13 @@ class HTTPAdapter(AgentAdapter):
                     "DNS resolution failed. Check that the hostname is correct.",
                     endpoint=self.endpoint,
                     error_type="dns",
+                    retryable=True,
                 ) from None
             raise AgentConnectionError(
                 "Connection refused. Is your agent running?",
                 endpoint=self.endpoint,
                 error_type="refused",
+                retryable=True,
             ) from None
 
         except httpx.TimeoutException:
@@ -123,6 +135,7 @@ class HTTPAdapter(AgentAdapter):
                 f"Request timed out after {self.timeout}s. Try increasing --timeout.",
                 endpoint=self.endpoint,
                 error_type="timeout",
+                retryable=True,
             ) from None
 
         except httpx.RemoteProtocolError:
@@ -144,6 +157,7 @@ class HTTPAdapter(AgentAdapter):
                 f"HTTP {e.response.status_code}: {e.response.reason_phrase}",
                 endpoint=self.endpoint,
                 error_type="http",
+                retryable=500 <= e.response.status_code < 600,
             ) from None
 
         # Record the API call as an LLM span if model info is available

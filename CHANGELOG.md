@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `--max-retries` now retries timeouts, refused connections and HTTP 5xx responses from agents tested through the HTTP and Vercel AI adapters. These errors were wrapped in `AgentConnectionError`, which the retry logic never retried.
+
 ## [0.9.3] - 2026-11-20
 
 ### Fixed

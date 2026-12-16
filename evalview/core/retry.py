@@ -69,7 +69,8 @@ def is_retryable_exception(exc: Exception) -> bool:
     if isinstance(exc, httpx.HTTPStatusError):
         return 500 <= exc.response.status_code < 600
 
-    return False
+    # Adapters that wrap HTTP errors mark the transient ones themselves
+    return getattr(exc, "retryable", False) is True
 
 
 async def with_retry(

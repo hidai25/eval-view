@@ -136,11 +136,13 @@ class VercelAIAdapter(AgentAdapter):
                     "DNS resolution failed. Check that the hostname is correct.",
                     endpoint=self.endpoint,
                     error_type="dns",
+                    retryable=True,
                 ) from None
             raise AgentConnectionError(
                 "Connection refused. Is your agent running?",
                 endpoint=self.endpoint,
                 error_type="refused",
+                retryable=True,
             ) from None
 
         except httpx.TimeoutException:
@@ -148,6 +150,7 @@ class VercelAIAdapter(AgentAdapter):
                 f"Request timed out after {self.timeout}s. Try increasing --timeout.",
                 endpoint=self.endpoint,
                 error_type="timeout",
+                retryable=True,
             ) from None
 
         except httpx.RemoteProtocolError:
@@ -169,6 +172,7 @@ class VercelAIAdapter(AgentAdapter):
                 f"HTTP {e.response.status_code}: {e.response.reason_phrase}",
                 endpoint=self.endpoint,
                 error_type="http",
+                retryable=500 <= e.response.status_code < 600,
             ) from None
 
         # Build steps from tool calls
