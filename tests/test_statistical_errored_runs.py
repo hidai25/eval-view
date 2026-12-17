@@ -33,7 +33,11 @@ from evalview.core.types import (
     ToolEvaluation,
     VarianceConfig,
 )
-from evalview.evaluators.statistical_evaluator import StatisticalEvaluator
+from evalview.evaluators.statistical_evaluator import (
+    StatisticalEvaluator,
+    compute_flakiness_score,
+    compute_statistical_metrics,
+)
 from evalview.reporters.console_reporter import ConsoleReporter
 from evalview.reporters.json_reporter import JSONReporter
 
@@ -157,6 +161,27 @@ async def test_eight_timeouts_and_two_passes_fail_an_80_percent_gate():
     assert run.stats.flakiness.category == "low_variance"
     assert run.stats.flakiness.pass_rate == 0.2
     assert run.stats.errored_runs == 8
+
+
+async def test_aggregate_preserves_individual_run_evidence():
+    finished = [scored(True, 90), scored(True, 70)]
+    originals = [result.model_dump() for result in finished]
+    run = await execute([*finished, TIMEOUT])
+
+    assert run.result.passed is False
+    assert run.result.score == 80
+    assert (run.result.total_runs, run.result.errored_runs) == (3, 1)
+    assert [result.model_dump() for result in run.stats.individual_results] == originals
+
+
+def test_statistical_evaluator_rejects_negative_error_count():
+    with pytest.raises(ValueError, match="errored_runs"):
+        StatisticalEvaluator().evaluate_from_results(make_case(2), [scored(True)], errored_runs=-1)
+
+
+def test_flakiness_rejects_negative_error_count():
+    with pytest.raises(ValueError, match="errored_runs"):
+        compute_flakiness_score([scored(True)], compute_statistical_metrics([90]), errored_runs=-1)
 
 
 async def test_evaluate_counts_errored_runs():
