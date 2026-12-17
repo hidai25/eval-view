@@ -187,12 +187,15 @@ async def _execute_statistical(
     )
     options.stats_reporter.print_statistical_summary(stat_result, show_individual_runs=options.verbose)
 
-    best_result = individual_results[0]
-    best_result.passed = stat_result.passed
-    best_result.score = stat_result.score_stats.mean
-    best_result.total_runs = stat_result.total_runs
-    best_result.errored_runs = stat_result.errored_runs
-    return stat_result.passed, best_result
+    aggregate_result = individual_results[0].model_copy(
+        update={
+            "passed": stat_result.passed,
+            "score": stat_result.score_stats.mean,
+            "total_runs": stat_result.total_runs,
+            "errored_runs": stat_result.errored_runs,
+        }
+    )
+    return stat_result.passed, aggregate_result
 
 
 def _print_debug_trace(

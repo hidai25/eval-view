@@ -89,6 +89,12 @@ def compute_statistical_metrics(
     )
 
 
+def _total_run_count(results: List[EvaluationResult], errored_runs: int) -> int:
+    if errored_runs < 0:
+        raise ValueError("errored_runs must be non-negative")
+    return len(results) + errored_runs
+
+
 def compute_flakiness_score(
     results: List[EvaluationResult],
     score_stats: StatisticalMetrics,
@@ -114,7 +120,7 @@ def compute_flakiness_score(
     if not results:
         raise ValueError("Cannot compute flakiness on empty results")
 
-    total_runs = len(results) + errored_runs
+    total_runs = _total_run_count(results, errored_runs)
     passed_runs = sum(1 for r in results if r.passed)
     pass_rate = passed_runs / total_runs
 
@@ -330,7 +336,7 @@ class StatisticalEvaluator:
         """
         # An errored run is a failed run, but it has no score, cost or latency.
         # The statistics below therefore cover only the runs in `results`.
-        total_runs = len(results) + errored_runs
+        total_runs = _total_run_count(results, errored_runs)
         successful_runs = sum(1 for r in results if r.passed)
         failed_runs = total_runs - successful_runs
         pass_rate = successful_runs / total_runs
