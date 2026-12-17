@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Statistical mode counts runs that error or time out as failed runs.** `evalview run --runs N` and tests with a `variance` block computed the pass rate from finished runs only, so 8 timeouts and 2 passes out of 10 passed an 80% gate as 2/2. The same test now reports 2/10 and fails. pass@k, pass^k and the flakiness score use the same count. Score, cost and latency statistics still cover only finished runs. The console summary shows the number of errored runs, and the results JSON records `total_runs` and `errored_runs`. Gates that passed while some runs errored can now fail.
+
 ## [0.9.3] - 2026-11-20
 
 ### Fixed
