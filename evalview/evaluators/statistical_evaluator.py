@@ -89,9 +89,16 @@ def compute_statistical_metrics(
     )
 
 
+def _total_run_count(results: List[EvaluationResult], errored_runs: int) -> int:
+    if errored_runs < 0:
+        raise ValueError("errored_runs must be non-negative")
+    return len(results) + errored_runs
+
+
 def compute_flakiness_score(
     results: List[EvaluationResult],
     score_stats: StatisticalMetrics,
+    errored_runs: int = 0,
 ) -> FlakinessScore:
     """
     Compute a flakiness score for a test based on its variance characteristics.
@@ -104,6 +111,8 @@ def compute_flakiness_score(
     Args:
         results: List of evaluation results from multiple runs
         score_stats: Pre-computed statistical metrics for scores
+        errored_runs: Runs that raised or timed out. They count as failed runs in
+            the pass rate, but not in the score or tool pattern factors.
 
     Returns:
         FlakinessScore with detailed assessment
@@ -111,7 +120,7 @@ def compute_flakiness_score(
     if not results:
         raise ValueError("Cannot compute flakiness on empty results")
 
-    total_runs = len(results)
+    total_runs = _total_run_count(results, errored_runs)
     passed_runs = sum(1 for r in results if r.passed)
     pass_rate = passed_runs / total_runs
 
@@ -125,6 +134,8 @@ def compute_flakiness_score(
     # Factor 1: Pass/fail inconsistency
     if 0 < pass_rate < 1:
         factors.append(f"inconsistent_pass_fail ({passed_runs}/{total_runs} passed)")
+    if errored_runs:
+        factors.append(f"errored_runs ({errored_runs}/{total_runs} errored)")
 
     # Factor 2: High score variance
     if cv > 20:
@@ -166,7 +177,7 @@ def compute_flakiness_score(
     flakiness_components.append(range_flakiness * 0.2)  # 20% weight
 
     # Component 4: Tool pattern consistency
-    pattern_flakiness = (unique_tool_patterns - 1) / max(total_runs - 1, 1)
+    pattern_flakiness = (unique_tool_patterns - 1) / max(len(results) - 1, 1)
     flakiness_components.append(pattern_flakiness * 0.1)  # 10% weight
 
     flakiness_score = sum(flakiness_components)
@@ -264,6 +275,7 @@ class StatisticalEvaluator:
             variance_config=variance_config,
             required_pass_rate=required_pass_rate,
             confidence_level=confidence_level,
+            errored_runs=num_runs - len(results),
         )
 
     def evaluate_from_results(
@@ -271,6 +283,7 @@ class StatisticalEvaluator:
         test_case: TestCase,
         results: List[EvaluationResult],
         variance_config: Optional[VarianceConfig] = None,
+        errored_runs: int = 0,
     ) -> StatisticalEvaluationResult:
         """
         Compute statistical evaluation from pre-existing results.
@@ -281,6 +294,8 @@ class StatisticalEvaluator:
             test_case: The test case these results belong to
             results: List of evaluation results to analyze
             variance_config: Optional config override
+            errored_runs: Runs that raised or timed out and so have no result.
+                They count as failed runs.
 
         Returns:
             StatisticalEvaluationResult
@@ -293,6 +308,7 @@ class StatisticalEvaluator:
             variance_config=config,
             required_pass_rate=config.pass_rate,
             confidence_level=config.confidence_level,
+            errored_runs=errored_runs,
         )
 
     def _compute_statistical_result(
@@ -302,6 +318,7 @@ class StatisticalEvaluator:
         variance_config: VarianceConfig,
         required_pass_rate: float,
         confidence_level: float,
+        errored_runs: int,
     ) -> StatisticalEvaluationResult:
         """
         Compute the final statistical evaluation result.
@@ -312,11 +329,14 @@ class StatisticalEvaluator:
             variance_config: Variance configuration
             required_pass_rate: Required pass rate threshold
             confidence_level: Confidence level for intervals
+            errored_runs: Runs that raised or timed out, counted as failed
 
         Returns:
             Complete StatisticalEvaluationResult
         """
-        total_runs = len(results)
+        # An errored run is a failed run, but it has no score, cost or latency.
+        # The statistics below therefore cover only the runs in `results`.
+        total_runs = _total_run_count(results, errored_runs)
         successful_runs = sum(1 for r in results if r.passed)
         failed_runs = total_runs - successful_runs
         pass_rate = successful_runs / total_runs
@@ -341,7 +361,7 @@ class StatisticalEvaluator:
         latency_stats = compute_statistical_metrics(latencies, confidence_level) if latencies else None
 
         # Compute flakiness score
-        flakiness = compute_flakiness_score(results, score_stats)
+        flakiness = compute_flakiness_score(results, score_stats, errored_runs)
 
         # Determine pass/fail and reasons
         failure_reasons = []
@@ -350,9 +370,10 @@ class StatisticalEvaluator:
         # Check 1: Pass rate threshold
         if pass_rate < required_pass_rate:
             passed = False
-            failure_reasons.append(
-                f"Pass rate {pass_rate:.1%} below required {required_pass_rate:.1%}"
-            )
+            reason = f"Pass rate {pass_rate:.1%} below required {required_pass_rate:.1%}"
+            if errored_runs:
+                reason += f" ({errored_runs} of {total_runs} runs errored)"
+            failure_reasons.append(reason)
 
         # Check 2: Minimum mean score (if configured)
         if variance_config.min_mean_score is not None:
@@ -393,6 +414,7 @@ class StatisticalEvaluator:
             total_runs=total_runs,
             successful_runs=successful_runs,
             failed_runs=failed_runs,
+            errored_runs=errored_runs,
             score_stats=score_stats,
             cost_stats=cost_stats,
             latency_stats=latency_stats,

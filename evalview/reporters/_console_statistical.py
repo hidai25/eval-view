@@ -59,10 +59,17 @@ class StatisticalReporterMixin:
         pass_power_k_color = "green" if result.pass_power_k >= 0.5 else "yellow" if result.pass_power_k >= 0.2 else "red"
         pass_power_k_meaning = "reliable" if result.pass_power_k >= 0.5 else "needs improvement" if result.pass_power_k >= 0.2 else "unreliable"
 
+        errored_line = (
+            f"  [bold]Errored:[/bold]        [red]{result.errored_runs}[/red] [dim](counted as failed, no score)[/dim]\n"
+            if result.errored_runs
+            else ""
+        )
+
         run_summary = (
             f"  [bold]Total Runs:[/bold]     {result.total_runs}\n"
             f"  [bold]Passed:[/bold]         [green]{result.successful_runs}[/green]\n"
             f"  [bold]Failed:[/bold]         [red]{result.failed_runs}[/red]\n"
+            f"{errored_line}"
             f"  [bold]Pass Rate:[/bold]      [{pass_rate_color}]{result.pass_rate:.1%}[/{pass_rate_color}] "
             f"(required: {result.required_pass_rate:.1%})\n"
             f"\n"

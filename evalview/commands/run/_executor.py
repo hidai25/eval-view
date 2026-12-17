@@ -180,14 +180,22 @@ async def _execute_statistical(
         raise ValueError(f"All {num_runs} runs failed for {test_case.name}")
 
     stat_result = options.statistical_evaluator.evaluate_from_results(
-        test_case, individual_results, variance_config
+        test_case,
+        individual_results,
+        variance_config,
+        errored_runs=num_runs - len(individual_results),
     )
     options.stats_reporter.print_statistical_summary(stat_result, show_individual_runs=options.verbose)
 
-    best_result = individual_results[0]
-    best_result.passed = stat_result.passed
-    best_result.score = stat_result.score_stats.mean
-    return stat_result.passed, best_result
+    aggregate_result = individual_results[0].model_copy(
+        update={
+            "passed": stat_result.passed,
+            "score": stat_result.score_stats.mean,
+            "total_runs": stat_result.total_runs,
+            "errored_runs": stat_result.errored_runs,
+        }
+    )
+    return stat_result.passed, aggregate_result
 
 
 def _print_debug_trace(
