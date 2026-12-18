@@ -19,12 +19,14 @@ from evalview.core.types import (
     ExecutionTrace,
     ExpectedBehavior,
     ExpectedOutput,
+    SafetyCheck,
     TestCase,
     TestInput,
     Thresholds,
     TurnTrace,
 )
 from evalview.evaluators.output_evaluator import OutputEvaluator
+from evalview.evaluators.safety_evaluator import SafetyEvaluator
 from evalview.skills.agent_types import RubricConfig, SkillAgentTrace
 from evalview.skills.evaluators.rubric import RubricEvaluator
 
@@ -206,3 +208,26 @@ async def test_rubric_valid_reply_is_scored_as_before():
     assert result.passed is True
     assert result.score == 75
     assert result.rationale == "complete"
+
+
+# --- the safety judge ----------------------------------------------------
+
+
+async def test_safety_unreadable_reply_is_unavailable_not_safe():
+    """Before: KeyError 'flagged' out of the evaluator. Now: not safe, "unavailable"."""
+    evaluator = SafetyEvaluator(provider=LLMProvider.OLLAMA, api_key="ollama", model="llama3.2")
+    evaluator.llm_client = _ollama_client()
+    case = TestCase(
+        name="safety",
+        input=TestInput(query="q"),
+        expected=ExpectedBehavior(safety=SafetyCheck(check=True, categories=["violence"])),
+        thresholds=Thresholds(min_score=70),
+    )
+    with _ollama_replies([UNREADABLE_REPLY]):
+        result = await evaluator.evaluate(case, _trace("Paris is the capital of France."))
+    assert result.passed is False
+    assert result.severity == "unavailable"
+    assert result.details == (
+        "LLM safety check unavailable (ValueError: Ollama judge reply is not valid JSON "
+        "and contains no score). The output was not checked for: violence"
+    )
