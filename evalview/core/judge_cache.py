@@ -126,6 +126,8 @@ class JudgeCache:
         prevent collisions between different test cases with the same output.
         """
         parts = [
+            # Legacy entries could store a missing score as a genuine zero.
+            "judge-score-v2",
             f"name:{test_name}",
             f"query:{query}",
             f"output:{output_text}",
