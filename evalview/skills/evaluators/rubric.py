@@ -75,6 +75,11 @@ class RubricEvaluator:
                 max_tokens=1000,
             )
 
+            # The Ollama parser marks a score it guessed from a non-JSON reply.
+            # A guess is not a verdict, so it must not pass the rubric.
+            if response.get("score_is_estimate") is True:
+                raise ValueError("judge did not return a scored JSON object")
+
             # Parse response
             score = float(response.get("score", 0))
             rationale = response.get("reasoning", response.get("rationale", ""))

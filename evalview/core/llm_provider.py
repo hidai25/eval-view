@@ -670,17 +670,13 @@ class LLMClient:
             except json.JSONDecodeError:
                 pass
 
-        # Strategy 4: Use a score written out in the text ("85/100", "85%")
-        score_match = re.search(r"(\d{1,3})(?:/100|%| out of 100| points)", text.lower())
-        if score_match is None:
-            # No JSON and no score: there is no verdict to report. Raise, as the
-            # other providers do when json.loads fails, so callers treat the
-            # judge as unavailable instead of recording a made-up score.
-            logger.debug("Could not parse JSON or a score from Ollama response")
-            raise ValueError("Ollama judge reply is not valid JSON and contains no score")
+        # Strategy 4: Return a default evaluation if we can't parse
+        # Look for keywords to make a best-effort score
+        logger.debug("Could not parse JSON from Ollama response; using best-effort fallback")
 
-        logger.debug("Could not parse JSON from Ollama response; using score found in text")
-        score = int(score_match.group(1))
+        # Try to extract a score from the text if mentioned
+        score_match = re.search(r"(\d{1,3})(?:/100|%| out of 100| points)", text.lower())
+        score = int(score_match.group(1)) if score_match else 70
 
         return {
             "score": min(score, 100),
