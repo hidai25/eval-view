@@ -9,6 +9,7 @@ Supports multiple LLM providers: OpenAI, Anthropic, Gemini, and Grok.
 """
 
 import asyncio
+import json
 import logging
 from typing import Optional, List, Dict, Any, Tuple, TYPE_CHECKING
 from evalview.core.types import (
@@ -45,6 +46,8 @@ def _judge_score(result: Dict[str, Any]) -> float:
     A missing, non-numeric, non-finite or out-of-range score is not a verdict,
     so it must not be read as 0, clamped to 100 or passed on to the report.
     """
+    if not isinstance(result, dict) or result.get("score_is_estimate") is True:
+        raise InvalidJudgeScoreError("judge did not return a scored JSON object")
     score = result.get("score")
     if isinstance(score, bool) or not isinstance(score, (int, float)):
         raise InvalidJudgeScoreError(
@@ -154,6 +157,10 @@ class OutputEvaluator:
                 llm_result = await self._judge_multi_turn(turns, turn_traces, trace)
             else:
                 llm_result = await self._llm_as_judge(test_case, trace)
+        except InvalidJudgeScoreError:
+            raise
+        except json.JSONDecodeError as exc:
+            raise InvalidJudgeScoreError("judge returned invalid JSON") from exc
         except Exception as exc:
             fallback = self._fallback_judge_result(test_case, trace, exc)
             final_score = max(0, fallback["score"] - code_penalty)
@@ -306,6 +313,8 @@ class OutputEvaluator:
                     "score": score,
                     "rationale": result.get("rationale", ""),
                 }
+            except (InvalidJudgeScoreError, json.JSONDecodeError) as exc:
+                raise InvalidJudgeScoreError(f"Invalid judge verdict for turn {idx + 1}: {exc}") from exc
             except Exception as exc:
                 logger.debug("Multi-turn judge failed for turn %d: %s", idx + 1, exc)
                 return {
@@ -350,9 +359,8 @@ class OutputEvaluator:
         trace: ExecutionTrace,
         error: Exception,
     ) -> Dict[str, Any]:
-        """Deterministic fallback when the judge is unavailable or its score is unusable."""
-        if not isinstance(error, InvalidJudgeScoreError):
-            self._warn_if_billing_error(error)
+        """Deterministic fallback when the judge provider is unavailable."""
+        self._warn_if_billing_error(error)
         output = trace.final_output.strip()
         output_lower = output.lower()
         expected_output = test_case.expected.output_model()

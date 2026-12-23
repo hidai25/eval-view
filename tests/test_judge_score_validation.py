@@ -1,12 +1,6 @@
-"""The output-quality judge must reply with a score from 0 to 100.
+"""Only validated output-quality judge scores may contribute to a verdict."""
 
-A reply without one is not a verdict. Single-turn evaluation falls back to the
-deterministic scorer, and a multi-turn judge marks that turn unavailable.
-
-Expected values below are worked out by hand from the scoring rules in
-``OutputEvaluator._fallback_judge_result`` and ``_judge_multi_turn``.
-"""
-
+import json
 from datetime import datetime
 from typing import Any, Dict, List
 from unittest.mock import AsyncMock, patch
@@ -14,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from evalview.core.judge_cache import JudgeCache
+from evalview.core.llm_provider import LLMClient, LLMProvider
 from evalview.core.types import (
     ExecutionMetrics,
     ExecutionTrace,
@@ -24,13 +19,8 @@ from evalview.core.types import (
     Thresholds,
     TurnTrace,
 )
-from evalview.evaluators.output_evaluator import OutputEvaluator
-
-# Fallback score of the wrong answer "Lyon." to "What is the capital of France?"
-# with contains=["Paris"]: contains 0/1 -> 0, no not_contains -> 15, a 5-character
-# answer -> 8, query terms "capital" and "france" both missing -> 0. That sums to
-# 23, and the cap of 25 for a fully missed contains list leaves it at 23.
-WRONG_ANSWER_FALLBACK = 23.0
+from evalview.evaluators.evaluator import Evaluator
+from evalview.evaluators.output_evaluator import InvalidJudgeScoreError, OutputEvaluator
 
 UNUSABLE_REPLIES: List[Dict[str, Any]] = [
     {"score": 150, "rationale": "excellent"},
@@ -98,27 +88,64 @@ async def test_valid_judge_score_is_kept(score):
 
 
 @pytest.mark.parametrize("reply", UNUSABLE_REPLIES, ids=lambda r: repr(r.get("score", "missing")))
-async def test_unusable_judge_score_uses_fallback(reply):
-    """Must-fail controls: a wrong answer cannot pass on an unusable judge reply."""
-    evaluator = _evaluator(reply)
-    result = await evaluator.evaluate(_single_turn_case(), _trace("Lyon."))
-    assert result.score == WRONG_ANSWER_FALLBACK
-    assert "InvalidJudgeScoreError" in result.rationale
-    assert "deterministic fallback" in result.rationale
+async def test_unusable_judge_score_is_an_evaluation_error(reply):
+    with pytest.raises(InvalidJudgeScoreError):
+        await _evaluator(reply).evaluate(_single_turn_case(), _trace("Lyon."))
+
+
+async def test_missing_score_cannot_pass_on_query_word_overlap():
+    case = _single_turn_case()
+    case.expected = ExpectedBehavior()
+    case.thresholds.min_score = 80
+    with patch(
+        "evalview.core.llm_provider.select_provider", return_value=(LLMProvider.OPENAI, "fake")
+    ):
+        evaluator = Evaluator()
+    with patch.object(LLMClient, "chat_completion", return_value={"rationale": "missing score"}):
+        with pytest.raises(InvalidJudgeScoreError):
+            await evaluator.evaluate(case, _trace("The capital of France is Lyon."))
+
+
+async def test_unparseable_ollama_response_cannot_supply_a_judge_score():
+    client = LLMClient(provider=LLMProvider.OLLAMA, api_key="ollama", model="llama3.2")
+    reply = client._extract_json_from_text("Unable to evaluate this answer.")
+    with pytest.raises(InvalidJudgeScoreError):
+        await _evaluator(reply).evaluate(_single_turn_case(), _trace("Lyon."))
+
+
+@pytest.mark.parametrize("reply", [None, json.JSONDecodeError("invalid JSON", "", 0)])
+async def test_malformed_reply_is_an_evaluation_error_on_both_paths(reply):
+    with pytest.raises(InvalidJudgeScoreError):
+        await _evaluator([reply]).evaluate(_single_turn_case(), _trace("Lyon."))
+    with pytest.raises(InvalidJudgeScoreError):
+        await _evaluator([{"score": 100}, reply]).evaluate(_multi_turn_case(), _multi_turn_trace())
 
 
 async def test_unusable_judge_score_is_not_cached():
     cache = JudgeCache(ttl=0)
     evaluator = _evaluator([{"score": 150}, {"score": 40, "rationale": "second call"}], cache)
-    first = await evaluator.evaluate(_single_turn_case(), _trace("Lyon."))
+    with pytest.raises(InvalidJudgeScoreError):
+        await evaluator.evaluate(_single_turn_case(), _trace("Lyon."))
     second = await evaluator.evaluate(_single_turn_case(), _trace("Lyon."))
-    assert first.score == WRONG_ANSWER_FALLBACK
     assert second.score == 40
     assert second.rationale == "second call"
 
 
+async def test_legacy_placeholder_is_ignored_and_genuine_zero_is_cached(tmp_path):
+    path = str(tmp_path / "judge.sqlite")
+    # Key produced by the original unversioned cache for this exact input.
+    legacy_key = "4a4c821be370ec482bcd6976820403a506a2f72a271baaffa7d23b5d59a39a78"
+    JudgeCache(persist_path=path).put(legacy_key, {"score": 0, "rationale": "missing score"})
+    evaluator = _evaluator({"score": 0, "rationale": "judged"}, JudgeCache(persist_path=path))
+    result = await evaluator.evaluate(_single_turn_case(), _trace("Lyon."))
+    assert (result.score, result.rationale) == (0, "judged")
+    reopened = _evaluator({"score": 100}, JudgeCache(persist_path=path))
+    cached = await reopened.evaluate(_single_turn_case(), _trace("Lyon."))
+    assert (cached.score, cached.rationale) == (0, "judged")
+    reopened.llm_client.chat_completion.assert_not_awaited()
+
+
 async def test_unusable_cached_entry_asks_the_judge_again():
-    """A cache entry written before scores were checked is treated as a miss."""
     cache = JudgeCache(ttl=0)
     evaluator = _evaluator({"score": 90, "rationale": "fresh"}, cache)
     key = JudgeCache.make_key(
@@ -138,7 +165,8 @@ async def test_unusable_cached_entry_asks_the_judge_again():
 async def test_unusable_score_does_not_raise_billing_warning():
     """A score such as 402 is not an HTTP 402 billing error."""
     evaluator = _evaluator({"score": 402, "rationale": "upgrade your plan"})
-    await evaluator.evaluate(_single_turn_case(), _trace("Lyon."))
+    with pytest.raises(InvalidJudgeScoreError):
+        await evaluator.evaluate(_single_turn_case(), _trace("Lyon."))
     assert OutputEvaluator._billing_warned is False
 
 
@@ -171,22 +199,15 @@ async def test_multi_turn_valid_scores_are_weighted():
     assert result.score == 67.3
 
 
-async def test_multi_turn_nan_turn_does_not_count_as_full_marks():
-    """Turn 1 scores 40 and turn 2 returns NaN.
-
-    Before: min(100, nan) is 100, so turn 2 got full marks: (40 + 100 * 1.2) / 2.2 = 72.7.
-    After: turn 2 is unavailable and scores 50, so (40 + 50 * 1.2) / 2.2 = 45.5.
-    """
-    evaluator = _evaluator([{"score": 40}, {"score": float("nan")}])
+async def test_multi_turn_provider_outage_marks_turn_unavailable():
+    evaluator = _evaluator([{"score": 40}, RuntimeError("network unavailable")])
     result = await evaluator.evaluate(_multi_turn_case(), _multi_turn_trace())
     assert result.score == 45.5
     assert "Judge unavailable" in result.rationale
 
 
 @pytest.mark.parametrize("reply", UNUSABLE_REPLIES, ids=lambda r: repr(r.get("score", "missing")))
-async def test_multi_turn_unusable_score_marks_turn_unavailable(reply):
-    """Turn 1 scores 40; turn 2 is unusable, so (40 + 50 * 1.2) / 2.2 = 45.5."""
-    evaluator = _evaluator([{"score": 40}, reply])
-    result = await evaluator.evaluate(_multi_turn_case(), _multi_turn_trace())
-    assert result.score == 45.5
-    assert "Turn 2 (50/100)" in result.rationale
+async def test_multi_turn_unusable_score_prevents_a_verdict(reply):
+    evaluator = _evaluator([{"score": 100}, reply])
+    with pytest.raises(InvalidJudgeScoreError):
+        await evaluator.evaluate(_multi_turn_case(), _multi_turn_trace())
