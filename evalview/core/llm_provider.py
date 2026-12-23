@@ -684,6 +684,7 @@ class LLMClient:
 
         return {
             "score": min(score, 100),
+            "score_is_estimate": True,
             "reasoning": f"Auto-extracted from non-JSON response: {text[:500]}",
             "strengths": ["Response generated"],
             "weaknesses": ["Model did not return valid JSON format"],
