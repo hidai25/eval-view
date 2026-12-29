@@ -1,5 +1,7 @@
 """Built-in defaults and aliases must not point at retired Claude models."""
 
+from typing import Any, Dict
+
 import pytest
 
 from evalview.adapters.anthropic_adapter import AnthropicAdapter
@@ -17,21 +19,23 @@ RETIRED_MODELS = {
     "alias, expected",
     [("opus-4.5", "claude-opus-4-6"), ("sonnet-4.5", "claude-sonnet-4-6")],
 )
-def test_old_alias_resolves_to_supported_model(alias, expected):
+def test_old_alias_resolves_to_supported_model(alias: str, expected: str) -> None:
     assert resolve_model_alias(alias) == expected
 
 
-def test_no_alias_points_at_a_retired_model():
+def test_no_alias_points_at_a_retired_model() -> None:
     assert RETIRED_MODELS.isdisjoint(MODEL_ALIASES.values())
 
 
-def test_anthropic_adapter_uses_shared_default():
+def test_anthropic_adapter_uses_shared_default() -> None:
     assert AnthropicAdapter().model == DEFAULT_MODELS["anthropic"]
     assert DEFAULT_MODELS["anthropic"] not in RETIRED_MODELS
 
 
 @pytest.mark.parametrize("config", [{}, {"model": {}}])
-def test_run_without_a_model_uses_shared_default(monkeypatch, config):
+def test_run_without_a_model_uses_shared_default(
+    monkeypatch: pytest.MonkeyPatch, config: Dict[str, Any]
+) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     adapter = build_adapter("anthropic", None, config, None, False, False)
     assert adapter.model == DEFAULT_MODELS["anthropic"]
