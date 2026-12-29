@@ -17,7 +17,7 @@ Usage:
         cwd: "./my-project"           # Working directory for Goose
         extensions: ["developer"]      # Builtin extensions to enable
         provider: "anthropic"          # Optional: override LLM provider
-        model: "claude-sonnet-4-20250514"  # Optional: override model
+        model: "claude-sonnet-4-6"  # Optional: override model
 """
 
 import asyncio
@@ -74,7 +74,7 @@ class GooseAdapter(AgentAdapter):
             cwd: Working directory for Goose commands
             extensions: Builtin extensions to enable (e.g., ["developer", "computercontroller"])
             provider: LLM provider override (e.g., "anthropic", "openai")
-            model: Model override (e.g., "claude-sonnet-4-20250514")
+            model: Model override (e.g., "claude-sonnet-4-6")
             goose_path: Path to goose binary (default: "goose")
         """
         self.timeout = timeout

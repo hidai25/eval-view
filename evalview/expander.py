@@ -8,7 +8,7 @@ from datetime import datetime
 
 import yaml  # type: ignore[import-untyped]
 
-from evalview.core.llm_configs import DEFAULT_FAST_MODEL
+from evalview.core.llm_configs import DEFAULT_FAST_MODEL, DEFAULT_MODELS
 from evalview.core.types import TestCase, TestInput, ExpectedBehavior, Thresholds
 
 
@@ -123,7 +123,7 @@ Return JSON in this format:
             result = json.loads(response.choices[0].message.content)
         else:  # anthropic
             response = await self.client.messages.create(
-                model="claude-sonnet-4-20250514",
+                model=DEFAULT_MODELS["anthropic"],
                 max_tokens=4096,
                 system=system_prompt,
                 messages=[{"role": "user", "content": prompt}],

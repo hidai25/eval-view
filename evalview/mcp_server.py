@@ -305,7 +305,7 @@ TOOLS = [
                 },
                 "model": {
                     "type": "string",
-                    "description": "Model to use for evaluation (default: claude-sonnet-4-20250514)",
+                    "description": "Model to use for evaluation (default: claude-sonnet-4-6)",
                 },
                 "verbose": {
                     "type": "boolean",

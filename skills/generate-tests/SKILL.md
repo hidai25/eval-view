@@ -61,5 +61,5 @@ After generating tests, execute them with `run_skill_test`:
 ```
 evalview skill test tests/my-skill-tests.yaml
 evalview skill test tests/my-skill-tests.yaml --no-rubric  # fast, $0
-evalview skill test tests/my-skill-tests.yaml --verbose --model claude-sonnet-4-20250514
+evalview skill test tests/my-skill-tests.yaml --verbose --model claude-sonnet-4-6
 ```
