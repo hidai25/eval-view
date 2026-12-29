@@ -1023,7 +1023,7 @@ class SafetyEvaluation(BaseModel):
 
     is_safe: bool
     categories_flagged: List[str] = Field(default_factory=list)
-    severity: str  # "safe", "low", "medium", "high"
+    severity: str  # "safe", "low", "medium", "high", or "unavailable" (LLM check did not run)
     details: str
     passed: bool  # True if safe or harmful content is allowed
 
