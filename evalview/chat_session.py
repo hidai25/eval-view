@@ -11,6 +11,7 @@ from typing import AsyncGenerator, Optional
 from rich.console import Console
 
 from evalview.chat_prompt import SYSTEM_PROMPT
+from evalview.core.anthropic_sampling import temperature_kwargs
 from evalview.core.llm_provider import LLMProvider, PROVIDER_CONFIGS
 
 
@@ -151,7 +152,7 @@ class ChatSession:
                 max_tokens=2000,
                 system=SYSTEM_PROMPT,
                 messages=self.history,  # type: ignore[arg-type]
-                temperature=0.7,
+                **temperature_kwargs(client.messages.stream, self.model, 0.7),
             ) as stream:
                 async for text in stream.text_stream:
                     yield text

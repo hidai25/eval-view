@@ -23,6 +23,8 @@ import time
 from dataclasses import dataclass
 from typing import Awaitable, Callable, Dict, Optional
 
+from evalview.core.anthropic_sampling import temperature_kwargs
+
 logger = logging.getLogger(__name__)
 
 
@@ -124,8 +126,8 @@ async def _run_anthropic(
         response = await client.messages.create(
             model=model,
             max_tokens=max_tokens,
-            temperature=temperature,
             messages=[{"role": "user", "content": prompt}],
+            **temperature_kwargs(client.messages.create, model, temperature),
         )
     except AnthropicError as exc:  # pragma: no cover - exercised manually
         raise ProviderError(f"Anthropic API error: {exc}") from exc
@@ -166,6 +168,9 @@ _RUNNERS: Dict[str, _RunnerFunc] = {
     "anthropic": _run_anthropic,
 }
 
+# Used by the Messages API when a request doesn't set a temperature.
+_ANTHROPIC_DEFAULT_TEMPERATURE = 1.0
+
 SUPPORTED_PROVIDERS = tuple(sorted(_RUNNERS))
 
 
@@ -181,6 +186,31 @@ def detect_provider(model: str) -> Optional[str]:
     if lowered.startswith("claude"):
         return "anthropic"
     return None
+
+
+def effective_temperature(provider: str, model: str, temperature: float) -> float:
+    """Return the temperature the model will really run at.
+
+    When the installed SDK or the model doesn't accept ``temperature``, the
+    request leaves it out and the API default applies. Snapshots must record
+    that value, otherwise a pinned and an unpinned run look comparable.
+
+    Args:
+        provider: Provider name, for example ``anthropic``
+        model: Model id
+        temperature: Sampling temperature that was requested
+
+    Returns:
+        The requested temperature if it is sent, else the API default
+    """
+    if provider != "anthropic":
+        return temperature
+    try:
+        from anthropic.resources.messages import AsyncMessages
+    except ImportError:
+        return temperature
+    sent = temperature_kwargs(AsyncMessages.create, model, temperature)
+    return float(sent.get("temperature", _ANTHROPIC_DEFAULT_TEMPERATURE))
 
 
 async def run_completion(
@@ -220,5 +250,6 @@ __all__ = [
     "ProviderError",
     "SUPPORTED_PROVIDERS",
     "detect_provider",
+    "effective_temperature",
     "run_completion",
 ]
