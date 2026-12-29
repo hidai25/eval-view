@@ -16,7 +16,7 @@ name: order-lookup-replay
 description: Look up an order and summarize its status using a recorded cassette.
 
 adapter: anthropic
-endpoint: claude-sonnet-4-5-20250929
+endpoint: claude-sonnet-4-6
 
 input:
   query: What's the status of order 4812?

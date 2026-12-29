@@ -75,7 +75,7 @@ model:
 # .evalview/config.yaml - Test Anthropic Claude, judged by Llama
 adapter: anthropic
 model:
-  name: claude-sonnet-4-5-20250929
+  name: claude-sonnet-4-6
 
 # .evalview/config.yaml - Test LangGraph agent, judged by Llama
 adapter: langgraph

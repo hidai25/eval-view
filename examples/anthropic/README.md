@@ -105,9 +105,9 @@ export EVAL_PROVIDER=anthropic  # or openai, gemini, grok
 
 | Model | API ID | Input/MTok | Output/MTok |
 |-------|--------|------------|-------------|
-| **Sonnet 4.5** | `claude-sonnet-4-5-20250929` | $3 | $15 |
+| **Sonnet 4.6** | `claude-sonnet-4-6` | $3 | $15 |
 | **Haiku 4.5** | `claude-haiku-4-5-20251001` | $1 | $5 |
-| **Opus 4.5** | `claude-opus-4-5-20251101` | $5 | $25 |
+| **Opus 4.6** | `claude-opus-4-6` | $5 | $25 |
 
 ## Links
 

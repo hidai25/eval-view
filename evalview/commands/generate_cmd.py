@@ -133,7 +133,7 @@ def _print_generated_test_preview(output_dir: Path, max_files: int = 2) -> None:
 @click.option("--keep-old", is_flag=True, help="Keep existing generated drafts instead of replacing the output folder.")
 @click.option("--dry-run", is_flag=True, help="Preview generation without writing files.")
 @click.option("--no-synthesize", is_flag=True, help="Skip LLM-powered prompt synthesis (use heuristic prompts only).")
-@click.option("--synth-model", default=None, help="Override synthesis model (e.g. gpt-4o, claude-sonnet-4-5-20250929).")
+@click.option("--synth-model", default=None, help="Override synthesis model (e.g. gpt-4o, claude-sonnet-4-6).")
 @click.option("--max-multi-turn", default=None, type=click.IntRange(0, 20), help="Max multi-turn follow-up tests. If omitted, you'll be asked interactively.")
 @click.option("--turns-per-multi", default=None, type=click.IntRange(2, 10), help="Number of turns per multi-turn test (default: 2).")
 @track_command("generate")

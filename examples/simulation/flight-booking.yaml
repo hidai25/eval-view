@@ -11,7 +11,7 @@ description: Book the cheapest flight to Paris using mocked airline APIs.
 # shown here because `thinking` blocks surface in the rationale
 # output.
 adapter: anthropic
-endpoint: claude-sonnet-4-5-20250929
+endpoint: claude-sonnet-4-6
 
 input:
   query: Book the cheapest direct flight to Paris for next Tuesday.

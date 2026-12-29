@@ -146,11 +146,11 @@ MODEL_ALIASES: Dict[str, str] = {
     # ── Anthropic Claude 4 family ────────────────────────────────────
     "opus":          "claude-opus-4-6",
     "opus-4.6":      "claude-opus-4-6",
-    "opus-4.5":      "claude-opus-4-5-20251101",
+    "opus-4.5":      "claude-opus-4-6",   # Opus 4.5 retires 2027-01-22
     "claude-opus":   "claude-opus-4-6",
     "sonnet":        "claude-sonnet-4-6",
     "sonnet-4.6":    "claude-sonnet-4-6",
-    "sonnet-4.5":    "claude-sonnet-4-5-20250929",
+    "sonnet-4.5":    "claude-sonnet-4-6",  # Sonnet 4.5 retired 2026-11-30
     "claude-sonnet": "claude-sonnet-4-6",
     "haiku":         "claude-haiku-4-5-20251001",
     "claude-haiku":  "claude-haiku-4-5-20251001",
@@ -190,7 +190,7 @@ def resolve_model_alias(model: str) -> str:
         model: Model name or alias (e.g., 'gpt-5', 'sonnet', 'llama-70b')
 
     Returns:
-        Full model name (e.g., 'gpt-5-2025-08-07', 'claude-sonnet-4-5-20250929')
+        Full model name (e.g., 'gpt-5-2025-08-07', 'claude-sonnet-4-6')
     """
     return MODEL_ALIASES.get(model.lower(), model)
 

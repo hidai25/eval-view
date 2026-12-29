@@ -79,16 +79,16 @@ and want to know if the model itself drifted under you.
 
 ```bash
 # First run saves a baseline; second run detects drift against it
-evalview model-check --model claude-opus-4-5-20251101
+evalview model-check --model claude-opus-4-6
 
 # Preview cost without calling the API
-evalview model-check --model claude-opus-4-5-20251101 --dry-run
+evalview model-check --model claude-opus-4-6 --dry-run
 
 # Use your own canary suite (recommended for teams)
-evalview model-check --model claude-opus-4-5-20251101 --suite ./mine.yaml
+evalview model-check --model claude-opus-4-6 --suite ./mine.yaml
 
 # CI: exit 0 = no drift, 1 = drift detected, 2 = error
-evalview model-check --model claude-opus-4-5-20251101 --json > out.json
+evalview model-check --model claude-opus-4-6 --json > out.json
 ```
 
 **v1 supports Anthropic.** OpenAI / Mistral / Cohere / Ollama land in

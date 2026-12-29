@@ -3,6 +3,6 @@
 
 adapter: anthropic
 model:
-  name: claude-sonnet-4-5-20250929
+  name: claude-sonnet-4-6
 
 # Requires ANTHROPIC_API_KEY in .env.local

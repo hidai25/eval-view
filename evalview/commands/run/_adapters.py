@@ -100,10 +100,11 @@ def build_adapter(
                 "export ANTHROPIC_API_KEY=sk-ant-..."
             )
         from evalview.adapters.anthropic_adapter import AnthropicAdapter
+        from evalview.core.llm_configs import DEFAULT_MODELS
 
-        anthropic_model = cfg.get("model", "claude-sonnet-4-5-20250929")
+        anthropic_model = cfg.get("model", DEFAULT_MODELS["anthropic"])
         if isinstance(anthropic_model, dict):
-            anthropic_model = anthropic_model.get("name", "claude-sonnet-4-5-20250929")
+            anthropic_model = anthropic_model.get("name", DEFAULT_MODELS["anthropic"])
 
         return AnthropicAdapter(
             model=anthropic_model,

@@ -45,7 +45,7 @@ def judge(provider: Optional[str], model: Optional[str]):
             console.print("\n[dim]No judge configured. Using interactive selection.[/dim]")
             console.print("\n[bold]Set a judge:[/bold]")
             console.print("  evalview judge openai gpt-4o")
-            console.print("  evalview judge anthropic claude-sonnet-4-5-20250929")
+            console.print("  evalview judge anthropic claude-sonnet-4-6")
             console.print("  evalview judge ollama llama3.2\n")
         return
 
