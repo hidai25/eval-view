@@ -315,6 +315,9 @@ async def _execute_multi_turn_trace(test_case: TestCase, adapter: AgentAdapter) 
             total_cost=total_cost,
             total_latency=total_latency,
             total_tokens=merged_tokens,
+            unpriced_model=next(
+                (t.metrics.unpriced_model for t in turn_traces if t.metrics.unpriced_model), None
+            ),
         ),
         model_id=last_trace.model_id,
         model_provider=last_trace.model_provider,

@@ -16,7 +16,7 @@ from evalview.core.types import (
     TokenUsage,
     SpanKind,
 )
-from evalview.core.pricing import calculate_cost
+from evalview.core.pricing import calculate_cost, unpriced_model
 from evalview.core.tracing import Tracer
 
 # Set up logging
@@ -198,6 +198,7 @@ class TapeScopeAdapter(AgentAdapter):
         final_output = ""
         raw_text = ""  # Fallback for plain text
         total_usage = TokenUsage(input_tokens=0, output_tokens=0, cached_tokens=0)
+        cost_estimated_for: Optional[str] = None
 
         if self.verbose:
             logger.info(f"🚀 Executing request: {query[:100]}...")
@@ -346,24 +347,20 @@ class TapeScopeAdapter(AgentAdapter):
                                 model_name = self.model_config.get("name", "gpt-5-mini")
                                 custom_pricing = self.model_config.get("pricing")
 
-                                if custom_pricing:
-                                    # Use custom pricing
-                                    cost = (
-                                        (input_tokens / 1_000_000)
-                                        * custom_pricing.get("input_per_1m", 0.25)
-                                        + (output_tokens / 1_000_000)
-                                        * custom_pricing.get("output_per_1m", 2.0)
-                                        + (cached_tokens / 1_000_000)
-                                        * custom_pricing.get("cached_per_1m", 0.025)
-                                    )
-                                else:
-                                    # Use standard pricing
-                                    cost = calculate_cost(
-                                        model_name=model_name,
-                                        input_tokens=input_tokens,
-                                        output_tokens=output_tokens,
-                                        cached_tokens=cached_tokens,
-                                    )
+                                cost = calculate_cost(
+                                    model_name=model_name,
+                                    input_tokens=input_tokens,
+                                    output_tokens=output_tokens,
+                                    cached_tokens=cached_tokens,
+                                    custom_pricing=custom_pricing,
+                                )
+                                cost_estimated_for = cost_estimated_for or unpriced_model(
+                                    model_name,
+                                    input_tokens,
+                                    output_tokens,
+                                    cached_tokens,
+                                    custom_pricing,
+                                )
 
                                 # Record LLM span for usage event
                                 tracer.record_llm_call(
@@ -459,6 +456,7 @@ class TapeScopeAdapter(AgentAdapter):
                 total_cost=total_cost,
                 total_latency=total_latency,
                 total_tokens=total_usage if total_usage.total_tokens > 0 else None,
+                unpriced_model=cost_estimated_for,
             ),
             trace_context=tracer.build_trace_context(),
         )

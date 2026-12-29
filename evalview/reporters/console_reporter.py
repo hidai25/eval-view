@@ -489,7 +489,13 @@ class ConsoleReporter(StatisticalReporterMixin, CoverageReporterMixin):
                     self.console.print(f"[yellow]  • Contains forbidden text: {', '.join(output_eval.not_contains_checks.failed)}[/yellow]")
 
                 # Cost/latency issues
-                if not result.evaluations.cost.passed:
+                if result.evaluations.cost.unpriced_model:
+                    self.console.print(
+                        f"[yellow]  • Cost not checked: no known price for "
+                        f"{result.evaluations.cost.unpriced_model}. Return a cost from the agent "
+                        "or set model.pricing in the config.[/yellow]"
+                    )
+                elif not result.evaluations.cost.passed:
                     cost = result.evaluations.cost
                     self.console.print(f"[yellow]  • Cost exceeded: ${cost.total_cost:.4f} > ${cost.threshold:.4f}[/yellow]")
                 if not result.evaluations.latency.passed:
@@ -766,7 +772,9 @@ class ConsoleReporter(StatisticalReporterMixin, CoverageReporterMixin):
             reasons.append(f"unexpected tool: {tool_eval.unexpected[0]}")
 
         # Check cost threshold
-        if not result.evaluations.cost.passed:
+        if result.evaluations.cost.unpriced_model:
+            reasons.append("cost not checked")
+        elif not result.evaluations.cost.passed:
             cost = result.evaluations.cost
             if cost.threshold and cost.threshold > 0:
                 pct = ((cost.total_cost - cost.threshold) / cost.threshold) * 100

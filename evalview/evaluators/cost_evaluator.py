@@ -48,11 +48,15 @@ class CostEvaluator:
             CostBreakdown(step_id=step.step_id, cost=step.metrics.cost) for step in trace.steps
         ]
 
-        passed = total_cost >= 0 and total_cost <= threshold
+        # A cost at the default price says nothing about a limit
+        unpriced_model = trace.metrics.unpriced_model if threshold < float("inf") else None
+
+        passed = unpriced_model is None and total_cost >= 0 and total_cost <= threshold
 
         return CostEvaluation(
             total_cost=total_cost,
             threshold=threshold,
             passed=passed,
             breakdown=breakdown,
+            unpriced_model=unpriced_model,
         )

@@ -13,7 +13,7 @@ from evalview.core.types import (
     TokenUsage,
     SpanKind,
 )
-from evalview.core.pricing import calculate_cost
+from evalview.core.pricing import calculate_cost, unpriced_model
 from evalview.core.tracing import Tracer
 
 logger = logging.getLogger(__name__)
@@ -287,13 +287,23 @@ class HTTPAdapter(AgentAdapter):
                 )
 
         # If tokens provided but no cost, calculate it
+        cost_estimated_for = None
         if total_tokens and total_tokens.total_tokens > 0 and total_cost == 0.0:
             model_name = self.model_config.get("name", "gpt-4")
+            custom_pricing = self.model_config.get("pricing")
             total_cost = calculate_cost(
                 model_name=model_name,
                 input_tokens=total_tokens.input_tokens,
                 output_tokens=total_tokens.output_tokens,
                 cached_tokens=total_tokens.cached_tokens,
+                custom_pricing=custom_pricing,
+            )
+            cost_estimated_for = unpriced_model(
+                model_name,
+                total_tokens.input_tokens,
+                total_tokens.output_tokens,
+                total_tokens.cached_tokens,
+                custom_pricing,
             )
             logger.info(f"💰 Calculated cost from tokens: ${total_cost:.4f} ({model_name})")
 
@@ -333,6 +343,7 @@ class HTTPAdapter(AgentAdapter):
                 total_cost=total_cost,
                 total_latency=total_latency,
                 total_tokens=total_tokens,
+                unpriced_model=cost_estimated_for,
             ),
             model_id=model_id,
             model_provider=model_provider or None,

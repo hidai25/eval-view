@@ -157,7 +157,11 @@ class _DeprecatedHTMLReporter:
                     for phrase in ncc.failed[:3]:
                         reasons.append(f"Contains prohibited text: {phrase}")
             # Cost / latency threshold violations
-            if not r.evaluations.cost.passed:
+            if r.evaluations.cost.unpriced_model:
+                reasons.append(
+                    f"Cost not checked: no known price for {r.evaluations.cost.unpriced_model}"
+                )
+            elif not r.evaluations.cost.passed:
                 reasons.append(f"Cost exceeded threshold: ${r.trace.metrics.total_cost:.4f}")
             if not r.evaluations.latency.passed:
                 reasons.append(f"Latency exceeded threshold: {r.trace.metrics.total_latency:.0f}ms")

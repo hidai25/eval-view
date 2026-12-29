@@ -10,7 +10,7 @@ from evalview.core.types import (
     TokenUsage,
     SpanKind,
 )
-from evalview.core.pricing import calculate_cost
+from evalview.core.pricing import calculate_cost, unpriced_model
 from evalview.core.tracing import Tracer
 
 logger = logging.getLogger(__name__)
@@ -19,7 +19,12 @@ logger = logging.getLogger(__name__)
 class CohereAdapter(AgentAdapter):
     """Adapter for Cohere API models."""
 
-    def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        model: Optional[str] = None,
+        model_config: Optional[Dict[str, Any]] = None,
+    ):
         try:
             import cohere as _cohere
         except ImportError:
@@ -34,6 +39,7 @@ class CohereAdapter(AgentAdapter):
         # Use AsyncClientV2 for non-blocking calls
         self.client = _cohere.AsyncClientV2(api_key=self.api_key)
         self.model = model or "command-r-plus-08-2024"
+        self.custom_pricing = (model_config or {}).get("pricing")
 
     @property
     def name(self) -> str:
@@ -95,7 +101,8 @@ class CohereAdapter(AgentAdapter):
                 model_name=self.model,
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
-                cached_tokens=0
+                cached_tokens=0,
+                custom_pricing=self.custom_pricing,
             )
 
             # 4. Record the specific LLM call to tracer
@@ -120,6 +127,9 @@ class CohereAdapter(AgentAdapter):
             steps=[],
             metrics=ExecutionMetrics(
                 total_cost=total_cost,
+                unpriced_model=unpriced_model(
+                    self.model, input_tokens, output_tokens, custom_pricing=self.custom_pricing
+                ),
                 total_latency=(end_time - start_time).total_seconds() * 1000,
                 total_tokens=TokenUsage(
                     input_tokens=input_tokens,

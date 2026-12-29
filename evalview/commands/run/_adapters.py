@@ -178,13 +178,19 @@ def build_adapter(
         from evalview.adapters.cohere_adapter import CohereAdapter
 
         cohere_model = model_config.get("name") if isinstance(model_config, dict) else model_config
-        return CohereAdapter(model=cohere_model)
+        return CohereAdapter(
+            model=cohere_model,
+            model_config=model_config if isinstance(model_config, dict) else None,
+        )
 
     if adapter_type == "mistral":
         from evalview.adapters.mistral_adapter import MistralAdapter
 
         mistral_model = model_config.get("name") if isinstance(model_config, dict) else model_config
-        return MistralAdapter(model=mistral_model)
+        return MistralAdapter(
+            model=mistral_model,
+            model_config=model_config if isinstance(model_config, dict) else None,
+        )
 
     # Default: generic HTTP adapter
     return HTTPAdapter(

@@ -17,7 +17,7 @@ from evalview.core.types import (
     ExecutionMetrics,
     TokenUsage,
 )
-from evalview.core.pricing import calculate_cost
+from evalview.core.pricing import calculate_cost, unpriced_model
 from evalview.core.tracing import Tracer
 
 logger = logging.getLogger(__name__)
@@ -247,6 +247,7 @@ class CrewAIAdapter(AgentAdapter):
                 )
 
         # Calculate cost from tokens if not provided
+        cost_estimated_for = None
         if total_cost == 0.0 and (input_sum > 0 or output_sum > 0):
             # Get model from config or response, default to gpt-5.4-mini
             model_name = (
@@ -254,17 +255,23 @@ class CrewAIAdapter(AgentAdapter):
                 or self.model_config.get("model")
                 or "gpt-5.4-mini"
             )
+            custom_pricing = self.model_config.get("pricing")
             total_cost = calculate_cost(
                 model_name=model_name,
                 input_tokens=input_sum,
                 output_tokens=output_sum,
                 cached_tokens=cached_sum,
+                custom_pricing=custom_pricing,
+            )
+            cost_estimated_for = unpriced_model(
+                model_name, input_sum, output_sum, cached_sum, custom_pricing
             )
 
         return ExecutionMetrics(
             total_cost=total_cost,
             total_latency=total_latency,
             total_tokens=token_usage,
+            unpriced_model=cost_estimated_for,
         )
 
     def _distribute_metrics_to_steps(
