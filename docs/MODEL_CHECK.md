@@ -25,10 +25,10 @@ previous runs. If the model's behavior drifted, you see it.
 
 ```bash
 # First run — saves a baseline snapshot.
-evalview model-check --model claude-opus-4-5-20251101
+evalview model-check --model claude-opus-4-6
 
 # A week later — detects drift from the baseline.
-evalview model-check --model claude-opus-4-5-20251101
+evalview model-check --model claude-opus-4-6
 ```
 
 That's it. No config file. No agent to set up. One command, one
@@ -123,11 +123,11 @@ also enforced in-flight — if actual API costs exceed the estimate
 Use `--dry-run` to preview the cost without touching the API:
 
 ```bash
-evalview model-check --model claude-opus-4-5-20251101 --dry-run
+evalview model-check --model claude-opus-4-6 --dry-run
 ```
 
 ```
-Would run: claude-opus-4-5-20251101
+Would run: claude-opus-4-6
   Suite:           canary v1.public (15 prompts × 1 runs = 15 calls)
   Provider:        anthropic
   Estimated cost:  $0.1575
@@ -143,7 +143,7 @@ prompt would change model behavior and invalidate snapshots.
 
 | Flag                      | Default   | Purpose                                                   |
 |---------------------------|-----------|-----------------------------------------------------------|
-| `--model <id>`            | *(required)* | Model id (e.g. `claude-opus-4-5-20251101`)             |
+| `--model <id>`            | *(required)* | Model id (e.g. `claude-opus-4-6`)             |
 | `--provider <name>`       | auto-detect | Override provider (v1 supports `anthropic`)             |
 | `--suite <path>`          | bundled   | Custom canary YAML (recommended for teams)                |
 | `--runs <N>`              | `1`       | Runs per prompt (1 is sufficient at temp=0; use 3+ for variance) |
@@ -214,7 +214,7 @@ Suitable for cron. A reasonable wrapper:
 
 ```bash
 #!/bin/bash
-evalview model-check --model claude-opus-4-5-20251101 --json > /tmp/result.json
+evalview model-check --model claude-opus-4-6 --json > /tmp/result.json
 case $? in
   0) ;;  # no drift
   1) slack_notify "Claude drift detected" /tmp/result.json ;;
@@ -227,7 +227,7 @@ esac
 Snapshots live under `.evalview/model_snapshots/<model-id>/`:
 
 ```
-.evalview/model_snapshots/claude-opus-4-5-20251101/
+.evalview/model_snapshots/claude-opus-4-6/
 ├── 2026-04-01T14-03-11.482523Z.json
 ├── 2026-04-02T14-18-44.901144Z.json
 ├── 2026-04-09T09-22-17.339207Z.json

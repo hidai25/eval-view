@@ -5,7 +5,7 @@ name: "Anthropic Claude Analysis"
 description: "Test Claude's ability to analyze and use tools"
 
 adapter: anthropic
-model: claude-sonnet-4-5-20250929
+model: claude-sonnet-4-6
 # Set ANTHROPIC_API_KEY in environment
 
 input:

@@ -347,7 +347,7 @@ EXIT_USAGE_ERROR = 2
 
 
 @click.command("model-check")
-@click.option("--model", required=True, help="Model id (e.g. claude-opus-4-5-20251101).")
+@click.option("--model", required=True, help="Model id (e.g. claude-opus-4-6).")
 @click.option(
     "--provider",
     default=None,
@@ -471,11 +471,11 @@ def model_check(
 
     \b
     Examples:
-      evalview model-check --model claude-opus-4-5-20251101 --dry-run
-      evalview model-check --model claude-opus-4-5-20251101
-      evalview model-check --model claude-opus-4-5-20251101 --pin
-      evalview model-check --model claude-opus-4-5-20251101 --json
-      evalview model-check --model claude-opus-4-5-20251101 --keep 100
+      evalview model-check --model claude-opus-4-6 --dry-run
+      evalview model-check --model claude-opus-4-6
+      evalview model-check --model claude-opus-4-6 --pin
+      evalview model-check --model claude-opus-4-6 --json
+      evalview model-check --model claude-opus-4-6 --keep 100
 
     See docs/MODEL_CHECK.md for the per-provider signal strength table.
 

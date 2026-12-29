@@ -57,7 +57,7 @@ class SkillTestGenerator:
     AVAILABLE_MODELS = {
         "anthropic": [
             ("claude-haiku-4-5-20251001", 0.004, "Fast & cheap (recommended)"),
-            ("claude-sonnet-4-5-20250929", 0.020, "Higher quality, slower"),
+            ("claude-sonnet-4-6", 0.020, "Higher quality, slower"),
             ("claude-opus-4-6", 0.050, "Best quality, expensive"),
         ],
         "openai": [

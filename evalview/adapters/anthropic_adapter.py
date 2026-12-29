@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 import logging
 
 from evalview.adapters.base import AgentAdapter
+from evalview.core.llm_configs import DEFAULT_MODELS
 from evalview.core.rationale import RationaleCollector
 from evalview.core.types import (
     ExecutionTrace,
@@ -24,7 +25,10 @@ logger = logging.getLogger(__name__)
 
 # Pricing per 1M tokens (as of November 2025)
 ANTHROPIC_PRICING = {
-    # Claude 4.5 family (latest)
+    # Claude 4.6 family
+    "claude-opus-4-6": {"input": 5.00, "output": 25.00},
+    "claude-sonnet-4-6": {"input": 3.00, "output": 15.00},
+    # Claude 4.5 family
     "claude-opus-4-5-20251101": {"input": 5.00, "output": 25.00},
     "claude-sonnet-4-5-20250929": {"input": 3.00, "output": 15.00},
     "claude-haiku-4-5-20251001": {"input": 1.00, "output": 5.00},
@@ -68,7 +72,7 @@ class AnthropicAdapter(AgentAdapter):
 
     def __init__(
         self,
-        model: str = "claude-sonnet-4-5-20250929",
+        model: str = DEFAULT_MODELS["anthropic"],
         tools: Optional[List[Dict[str, Any]]] = None,
         tool_executor: Optional[Any] = None,
         system_prompt: Optional[str] = None,

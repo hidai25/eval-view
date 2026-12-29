@@ -240,7 +240,7 @@ evalview run --judge-model llama-70b --judge-provider huggingface  # Free!
 | Shortcut | Full Model |
 |----------|------------|
 | `gpt-5` | `gpt-5` |
-| `sonnet` | `claude-sonnet-4-5-20250929` |
+| `sonnet` | `claude-sonnet-4-6` |
 | `llama-70b` | `meta-llama/Llama-3.1-70B-Instruct` |
 
 ## Environment Variables

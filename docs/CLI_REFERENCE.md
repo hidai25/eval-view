@@ -56,8 +56,8 @@ Use simple names, they auto-resolve:
 | Shortcut | Full Model |
 |----------|------------|
 | `gpt-5` | `gpt-5` |
-| `sonnet` | `claude-sonnet-4-5-20250929` |
-| `opus` | `claude-opus-4-5-20251101` |
+| `sonnet` | `claude-sonnet-4-6` |
+| `opus` | `claude-opus-4-6` |
 | `llama-70b` | `meta-llama/Llama-3.1-70B-Instruct` |
 | `gemini` | `gemini-3.0` |
 | `llama3.2` | `llama3.2` (Ollama) |
@@ -272,7 +272,7 @@ land in v1.1.
 evalview model-check [OPTIONS]
 
 Options:
-  --model TEXT          Model id (required, e.g. claude-opus-4-5-20251101)
+  --model TEXT          Model id (required, e.g. claude-opus-4-6)
   --provider TEXT       Provider override (v1: anthropic). Auto-detected
                         from --model when omitted.
   --suite PATH          Custom canary YAML (default: bundled public canary)
@@ -291,19 +291,19 @@ Options:
 
 ```bash
 # First run: saves baseline automatically (auto-pins as reference)
-evalview model-check --model claude-opus-4-5-20251101
+evalview model-check --model claude-opus-4-6
 
 # Preview cost only — no API calls made
-evalview model-check --model claude-opus-4-5-20251101 --dry-run
+evalview model-check --model claude-opus-4-6 --dry-run
 
 # Run with a larger budget cap
-evalview model-check --model claude-opus-4-5-20251101 --budget 5.00
+evalview model-check --model claude-opus-4-6 --budget 5.00
 
 # Use your own custom canary suite
-evalview model-check --model claude-opus-4-5-20251101 --suite ./my-canary.yaml
+evalview model-check --model claude-opus-4-6 --suite ./my-canary.yaml
 
 # CI wrapper: exit 0 = no drift, 1 = drift, 2 = error
-evalview model-check --model claude-opus-4-5-20251101 --json > result.json
+evalview model-check --model claude-opus-4-6 --json > result.json
 ```
 
 ### Exit codes
