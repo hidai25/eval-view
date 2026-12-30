@@ -108,6 +108,12 @@ Sampling is pinned at `temperature=0` (near-deterministic), so a
 single run per prompt is sufficient for drift detection. Use
 `--runs 3` if you want variance measurement.
 
+Anthropic SDK 1.0 and later, and Claude 4.7 and later, do not accept
+`temperature`. In those cases EvalView leaves it out, the API default (1.0)
+applies, and the snapshot records that value. Results vary more between runs,
+so use `--runs 3` or more. A snapshot taken at `temperature=0` is not compared
+with one taken at the default; run `--reset-reference` to start a new baseline.
+
 | Model | 15 calls (default) | 45 calls (--runs 3) |
 |-------|-------------------|---------------------|
 | **Opus** | ~$0.22 | ~$0.65 |

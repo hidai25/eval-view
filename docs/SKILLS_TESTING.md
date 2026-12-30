@@ -183,7 +183,7 @@ evalview skill test tests/code-reviewer.yaml
 Anthropic:
 ```bash
 export ANTHROPIC_API_KEY=your-key
-evalview skill test tests/code-reviewer.yaml --model claude-sonnet-4-20250514
+evalview skill test tests/code-reviewer.yaml --model claude-sonnet-4-6
 ```
 
 OpenAI-compatible (OpenAI, DeepSeek, Kimi, Moonshot):
@@ -224,7 +224,7 @@ Important:
 
 Suite:  test-code-reviewer
 Skill:  ./skills/code-reviewer/SKILL.md
-Model:  claude-sonnet-4-20250514
+Model:  claude-sonnet-4-6
 Tests:  2
 
 Results:
@@ -295,7 +295,7 @@ Options:
 evalview skill test TEST_FILE [OPTIONS]
 
 Options:
-  --model TEXT       Model to use for testing (default: claude-sonnet-4-20250514)
+  --model TEXT       Model to use for testing (default: claude-sonnet-4-6)
   --provider TEXT    Provider: anthropic|openai (default: anthropic)
   --base-url TEXT    Base URL for OpenAI-compatible providers
   --agent TEXT       Agent type: system-prompt, claude-code, codex, openclaw,
