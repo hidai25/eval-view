@@ -159,7 +159,7 @@ class LLMClient:
                         f"Model '{self.model}' is an Ollama model but EVAL_PROVIDER=anthropic.\n"
                         f"Either:\n"
                         f"  1. Use Ollama: set EVAL_PROVIDER=ollama\n"
-                        f"  2. Use Anthropic model: set EVAL_MODEL=claude-sonnet-4-20250514"
+                        f"  2. Use Anthropic model: set EVAL_MODEL=claude-sonnet-4-6"
                     )
 
     async def chat_stream(
