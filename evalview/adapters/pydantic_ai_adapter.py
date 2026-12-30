@@ -85,6 +85,7 @@ class PydanticAIAdapter(AgentAdapter):
         model_override: Override the agent's model for this adapter
             (e.g. ``"openai:gpt-4o-mini"``).
         timeout: Per-query timeout in seconds.
+        model_config: The config's ``model`` section. Its ``pricing`` is used if set.
     """
 
     def __init__(
@@ -96,6 +97,7 @@ class PydanticAIAdapter(AgentAdapter):
         model_override: Optional[str] = None,
         timeout: float = 60.0,
         verbose: bool = False,
+        model_config: Optional[Dict[str, Any]] = None,
         **kwargs: Any,
     ):
         self._agent = agent
@@ -105,6 +107,7 @@ class PydanticAIAdapter(AgentAdapter):
         self._model_override = model_override
         self._timeout = timeout
         self._verbose = verbose
+        self._custom_pricing = (model_config or {}).get("pricing")
 
     @property
     def name(self) -> str:
@@ -275,11 +278,12 @@ class PydanticAIAdapter(AgentAdapter):
         output_tokens = getattr(usage, "output_tokens", 0) or 0
 
         # Cost estimation (rough, based on common pricing)
-        from evalview.core.pricing import calculate_cost
+        from evalview.core.pricing import calculate_cost, unpriced_model
         total_cost = calculate_cost(
             model_name or "unknown",
             input_tokens,
             output_tokens,
+            custom_pricing=self._custom_pricing,
         )
 
         # Distribute cost across steps
@@ -301,6 +305,12 @@ class PydanticAIAdapter(AgentAdapter):
             final_output=output,
             metrics=ExecutionMetrics(
                 total_cost=total_cost,
+                unpriced_model=unpriced_model(
+                    model_name or "unknown",
+                    input_tokens,
+                    output_tokens,
+                    custom_pricing=self._custom_pricing,
+                ),
                 total_latency=elapsed_ms,
                 total_tokens=TokenUsage(
                     input_tokens=input_tokens,

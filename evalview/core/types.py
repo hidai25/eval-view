@@ -702,6 +702,8 @@ class ExecutionMetrics(BaseModel):
     total_cost: float
     total_latency: float
     total_tokens: Optional[TokenUsage] = None
+    # Set if the model has no known price, so that total_cost is only an estimate
+    unpriced_model: Optional[str] = None
 
     @field_validator("total_tokens", mode="before")
     @classmethod
@@ -991,6 +993,8 @@ class CostEvaluation(BaseModel):
     threshold: float
     passed: bool
     breakdown: List[CostBreakdown] = Field(default_factory=list)
+    # The model without a known price, if the limit could not be checked for that reason
+    unpriced_model: Optional[str] = None
 
 
 class LatencyBreakdown(BaseModel):

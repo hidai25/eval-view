@@ -120,6 +120,7 @@ def calculate_cost(
     input_tokens: int = 0,
     output_tokens: int = 0,
     cached_tokens: int = 0,
+    custom_pricing: Optional[Dict[str, float]] = None,
 ) -> float:
     """Calculate cost for model usage.
 
@@ -128,17 +129,48 @@ def calculate_cost(
         input_tokens: Number of input tokens
         output_tokens: Number of output tokens
         cached_tokens: Number of cached input tokens (discounted rate)
+        custom_pricing: The config's ``model.pricing``, used instead of the model's price
 
     Returns:
-        Total cost in dollars
+        Total cost in dollars. An estimate if ``unpriced_model`` returns the model.
     """
-    input_price, output_price, cached_price = _find_pricing(model_name)
+    if custom_pricing:
+        default_input, default_output, default_cached = MODEL_PRICING["default"]
+        input_price = custom_pricing.get("input_per_1m", default_input)
+        output_price = custom_pricing.get("output_per_1m", default_output)
+        cached_price = custom_pricing.get("cached_per_1m", default_cached)
+    else:
+        input_price, output_price, cached_price = _find_pricing(model_name)
 
     return (
         (input_tokens / 1_000_000) * input_price
         + (output_tokens / 1_000_000) * output_price
         + (cached_tokens / 1_000_000) * cached_price
     )
+
+
+def has_known_price(model_name: str) -> bool:
+    """Whether a model has a price, as opposed to the default used for unknown models."""
+    model_name = model_name.lower().strip()
+    if _list_pricing(model_name) is not None:
+        return True
+    return any(k in model_name or model_name in k for k in MODEL_PRICING if k != "default")
+
+
+def unpriced_model(
+    model_name: str,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+    cached_tokens: int = 0,
+    custom_pricing: Optional[Dict[str, float]] = None,
+) -> Optional[str]:
+    """Return the model if ``calculate_cost`` has to guess its price, else None.
+
+    Takes the same arguments as ``calculate_cost``. Without tokens there is nothing to price.
+    """
+    if custom_pricing or not (input_tokens or output_tokens or cached_tokens):
+        return None
+    return None if has_known_price(model_name) else model_name
 
 
 def get_model_pricing_info(model_name: str) -> Dict[str, float]:
@@ -164,14 +196,8 @@ def format_pricing_line(model_name: str) -> Optional[str]:
 
     Returns None if using default/fallback pricing.
     """
-    model_lower = model_name.lower().strip()
-    prices = _list_pricing(model_lower)
-    if prices is None:
-        if model_lower not in MODEL_PRICING and not any(
-            k in model_lower or model_lower in k for k in MODEL_PRICING if k != "default"
-        ):
-            return None
-        prices = _table_pricing(model_lower)
+    if not has_known_price(model_name):
+        return None
 
-    input_price, output_price, _ = prices
+    input_price, output_price, _ = _find_pricing(model_name)
     return f"${input_price}/M input, ${output_price}/M output"

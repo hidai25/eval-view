@@ -167,6 +167,7 @@ class TestHTTPAdapter:
                 input_tokens=100,
                 output_tokens=200,
                 cached_tokens=50,
+                custom_pricing=None,
             )
             assert trace.metrics.total_cost == 0.0035
 

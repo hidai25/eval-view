@@ -105,6 +105,10 @@ model:
     cached_per_1m: 0.10   # $0.10 per 1M cached tokens
 ```
 
+### Models without a Known Price
+
+If a model is not in the price list, its cost is only an estimate, so a test with `max_cost` fails with "Cost not checked: no known price for …". To check the limit, return a `cost` from your agent or set `pricing` as shown above. Tests without `max_cost` are not affected.
+
 ### Running Tests with Cost Tracking
 
 ```bash
