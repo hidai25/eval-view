@@ -22,7 +22,9 @@ Architecture notes:
     the agent adapter abstraction. Canary runs do not use tool loops or
     goldens; the agent adapter shape is the wrong fit and would couple
     drift signal stability to changes in the agent test path.
-  - Sampling is pinned at temperature=0.0, top_p=1.0. Snapshots refuse
+  - Sampling is pinned at temperature=0.0, top_p=1.0. If the Anthropic SDK
+    or the model does not accept temperature, the API default (1.0) applies
+    and is what the snapshot records. Snapshots refuse
     to compare across different sampling configs.
   - The command returns exit 0 on no drift, 1 on any drift detected, 2
     on usage / configuration errors.
@@ -72,6 +74,7 @@ from evalview.core.model_provider_runner import (
     ProviderError,
     SUPPORTED_PROVIDERS,
     detect_provider,
+    effective_temperature,
     run_completion,
 )
 from evalview.core.model_snapshots import (
@@ -501,6 +504,7 @@ def model_check(
         sys.exit(EXIT_USAGE_ERROR)
 
     n_calls = len(suite.prompts) * runs_per_prompt
+    sampling_temperature = effective_temperature(provider_resolved, model, _PINNED_TEMPERATURE)
     estimated_cost = _estimate_cost_usd(model, n_calls)
 
     # --- Dry-run path: print estimate and exit -----------------------------
@@ -512,7 +516,7 @@ def model_check(
             f"({len(suite.prompts)} prompts × {runs_per_prompt} runs = {n_calls} calls)"
         )
         console.print(f"  Provider:        {provider_resolved}")
-        console.print(f"  Sampling:        temperature={_PINNED_TEMPERATURE} top_p={_PINNED_TOP_P}")
+        console.print(f"  Sampling:        temperature={sampling_temperature} top_p={_PINNED_TOP_P}")
         console.print(f"  Estimated cost:  ${estimated_cost:.4f}")
         console.print(f"  Budget cap:      ${budget:.2f}")
         console.print(f"  Concurrency:     {concurrency}")
@@ -582,7 +586,7 @@ def model_check(
             suite_name=suite.suite_name,
             suite_version=suite.version,
             suite_hash=suite.suite_hash,
-            temperature=_PINNED_TEMPERATURE,
+            temperature=sampling_temperature,
             top_p=_PINNED_TOP_P,
             runs_per_prompt=runs_per_prompt,
             provider_fingerprint=outcome.fingerprint,

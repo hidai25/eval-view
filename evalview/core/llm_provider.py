@@ -9,6 +9,8 @@ import json
 import logging
 from typing import Optional, Dict, Any, Tuple
 
+from evalview.core.anthropic_sampling import temperature_kwargs
+
 # Re-export everything from llm_configs for backward compatibility
 from evalview.core.llm_configs import (  # noqa: F401
     LLMProvider,
@@ -308,7 +310,7 @@ class LLMClient:
             max_tokens=max_tokens,
             system=system_prompt,
             messages=[{"role": "user", "content": user_prompt}],
-            temperature=temperature,
+            **temperature_kwargs(client.messages.stream, self.model, temperature),
         ) as stream:
             async for text in stream.text_stream:
                 yield text
@@ -483,7 +485,7 @@ class LLMClient:
             max_tokens=max_tokens,
             system=system_prompt + json_instruction,
             messages=[{"role": "user", "content": user_prompt}],
-            temperature=temperature,
+            **temperature_kwargs(client.messages.create, self.model, temperature),
         )
 
         # Track usage

@@ -1,6 +1,7 @@
 """Tests for all evaluator modules."""
 
 import pytest
+from typing import Any
 from datetime import datetime
 from unittest.mock import patch
 
@@ -8,7 +9,7 @@ from evalview.core.llm_provider import LLMProvider
 from evalview.evaluators.tool_call_evaluator import ToolCallEvaluator
 from evalview.evaluators.sequence_evaluator import SequenceEvaluator
 from evalview.evaluators.hallucination_evaluator import HallucinationEvaluator
-from evalview.evaluators.output_evaluator import OutputEvaluator
+from evalview.evaluators.output_evaluator import JudgeUnavailableError, OutputEvaluator
 from evalview.evaluators.cost_evaluator import CostEvaluator
 from evalview.evaluators.latency_evaluator import LatencyEvaluator
 from evalview.core.types import (
@@ -1022,8 +1023,8 @@ class TestOutputEvaluator:
 
     @pytest.mark.asyncio
     @patch("evalview.core.llm_provider.select_provider")
-    async def test_llm_failure_falls_back_to_deterministic_scoring(self, mock_select_provider):
-        """Operational judge failures should degrade cleanly to heuristic scoring."""
+    async def test_llm_failure_is_an_evaluation_error(self, mock_select_provider: Any) -> None:
+        """A judge that cannot run must not be replaced by text matching."""
         mock_select_provider.return_value = (LLMProvider.OPENAI, "fake-key")
 
         test_case = TestCaseModel(
@@ -1048,10 +1049,8 @@ class TestOutputEvaluator:
             "chat_completion",
             side_effect=RuntimeError("judge offline"),
         ):
-            result = await evaluator.evaluate(test_case, trace)
-
-        assert result.score >= 80
-        assert "deterministic fallback scoring" in result.rationale.lower()
+            with pytest.raises(JudgeUnavailableError, match="judge offline"):
+                await evaluator.evaluate(test_case, trace)
 
 
 class TestHallucinationEvaluator:

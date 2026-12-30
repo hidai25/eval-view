@@ -10,7 +10,6 @@ Supports multiple LLM providers: OpenAI, Anthropic, Gemini, and Grok.
 
 import asyncio
 import json
-import logging
 from typing import Optional, List, Dict, Any, Tuple, TYPE_CHECKING
 from evalview.core.types import (
     TestCase,
@@ -20,8 +19,6 @@ from evalview.core.types import (
 )
 from evalview.core.security import sanitize_for_llm, create_safe_llm_boundary
 from evalview.core.llm_provider import LLMClient, LLMProvider
-
-logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from evalview.core.judge_cache import JudgeCache
@@ -38,6 +35,22 @@ _SCHEMA_FAIL_PENALTY: float = 20.0  # flat penalty for JSON schema violation
 
 class InvalidJudgeScoreError(ValueError):
     """The judge replied, but its score is not a number from 0 to 100."""
+
+
+class JudgeUnavailableError(RuntimeError):
+    """A judge is configured, but it could not run, so there is no verdict."""
+
+    def __init__(self, error: Exception) -> None:
+        """Build the message shown for the failed test.
+
+        Args:
+            error: The exception that stopped the judge call.
+        """
+        super().__init__(
+            f"LLM judge could not run ({type(error).__name__}: {error}). "
+            "The test has no verdict. Fix the judge, or use --no-judge for "
+            "deterministic scoring."
+        )
 
 
 def _judge_score(result: Dict[str, Any]) -> float:
@@ -162,17 +175,8 @@ class OutputEvaluator:
         except json.JSONDecodeError as exc:
             raise InvalidJudgeScoreError("judge returned invalid JSON") from exc
         except Exception as exc:
-            fallback = self._fallback_judge_result(test_case, trace, exc)
-            final_score = max(0, fallback["score"] - code_penalty)
-            rationale = fallback["rationale"]
-            if code_notes:
-                rationale = f"{rationale} [code checks: {'; '.join(code_notes)}]"
-            return OutputEvaluation(
-                score=final_score,
-                rationale=rationale,
-                contains_checks=contains_checks,
-                not_contains_checks=not_contains_checks,
-            )
+            self._warn_if_billing_error(exc)
+            raise JudgeUnavailableError(exc) from exc
 
         final_score = max(0, llm_result["score"] - code_penalty)
         rationale = llm_result["rationale"]
@@ -315,14 +319,6 @@ class OutputEvaluator:
                 }
             except (InvalidJudgeScoreError, json.JSONDecodeError) as exc:
                 raise InvalidJudgeScoreError(f"Invalid judge verdict for turn {idx + 1}: {exc}") from exc
-            except Exception as exc:
-                logger.debug("Multi-turn judge failed for turn %d: %s", idx + 1, exc)
-                return {
-                    "turn": idx + 1,
-                    "query": query_short,
-                    "score": 50,
-                    "rationale": "Judge unavailable for this turn",
-                }
 
         turn_scores = await asyncio.gather(
             *(_call_judge(*task) for task in judge_tasks)
@@ -352,75 +348,6 @@ class OutputEvaluator:
         return {"score": avg_score, "rationale": " | ".join(rationale_parts)}
 
     _billing_warned: bool = False  # Class-level: warn once per session
-
-    def _fallback_judge_result(
-        self,
-        test_case: TestCase,
-        trace: ExecutionTrace,
-        error: Exception,
-    ) -> Dict[str, Any]:
-        """Deterministic fallback when the judge provider is unavailable."""
-        self._warn_if_billing_error(error)
-        output = trace.final_output.strip()
-        output_lower = output.lower()
-        expected_output = test_case.expected.output_model()
-
-        contains = expected_output.contains if expected_output else []
-        not_contains = expected_output.not_contains if expected_output else []
-
-        contains_checks = self._check_contains(output, contains)
-        not_contains_checks = self._check_not_contains(output, not_contains)
-
-        contains_ratio = (
-            len(contains_checks.passed) / len(contains)
-            if contains
-            else 1.0
-        )
-        not_contains_ratio = (
-            len(not_contains_checks.passed) / len(not_contains)
-            if not_contains
-            else 1.0
-        )
-
-        score = 0.0
-        score += contains_ratio * 45.0
-        score += not_contains_ratio * 15.0
-
-        if output_lower in {"i don't know.", "i don't know", "unknown", "not sure"}:
-            score += 5.0
-        elif len(output) >= 20:
-            score += 15.0
-        elif output:
-            score += 8.0
-
-        query_lower = test_case.input.query.lower()
-        query_terms = [
-            token
-            for token in "".join(ch if ch.isalnum() else " " for ch in query_lower).split()
-            if len(token) >= 4 and token not in {"what", "when", "where", "which", "there", "about"}
-        ]
-        if query_terms:
-            matched_terms = sum(1 for token in query_terms if token in output_lower)
-            score += min(matched_terms / len(query_terms), 1.0) * 25.0
-        else:
-            score += 10.0
-
-        needs_explanation = any(word in query_lower for word in ("explain", "why", "how"))
-        explanation_markers = ("because", "since", "reason", "means", "therefore", "which is why")
-        if needs_explanation and not any(marker in output_lower for marker in explanation_markers):
-            score -= 30.0
-
-        if contains and contains_ratio == 0.0:
-            score = min(score, 25.0)
-
-        rationale = (
-            f"LLM judge unavailable ({type(error).__name__}: {error}). "
-            "Used deterministic fallback scoring."
-        )
-        return {
-            "score": round(max(0.0, min(score, 100.0)), 2),
-            "rationale": rationale,
-        }
 
     def _warn_if_billing_error(self, error: Exception) -> None:
         """Detect billing/quota/auth errors and print a clear warning once."""
@@ -455,7 +382,7 @@ class OutputEvaluator:
                 _logger.warning(
                     "\n⚠️  JUDGE MODEL BILLING ERROR: %s\n"
                     "   Your API account may have run out of credits or hit its rate limit.\n"
-                    "   Scores are using deterministic fallback (capped, less accurate).\n"
+                    "   Tests that need the judge fail until this is fixed.\n"
                     "   Fix: top up credits, wait for rate limit reset, or switch models:\n"
                     "     evalview check --judge deepseek    (cheapest)\n"
                     "     evalview check --judge llama3.2    (free, local via Ollama)\n",
@@ -465,7 +392,7 @@ class OutputEvaluator:
                 _logger.warning(
                     "\n⚠️  JUDGE MODEL AUTH ERROR: %s\n"
                     "   Your API key may be invalid or expired.\n"
-                    "   Scores are using deterministic fallback (capped, less accurate).\n"
+                    "   Tests that need the judge fail until this is fixed.\n"
                     "   Fix: check your API key or switch providers:\n"
                     "     evalview check --judge deepseek\n"
                     "     evalview check --judge llama3.2    (free, no key needed)\n",
