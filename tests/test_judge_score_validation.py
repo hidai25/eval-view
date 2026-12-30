@@ -20,7 +20,11 @@ from evalview.core.types import (
     TurnTrace,
 )
 from evalview.evaluators.evaluator import Evaluator
-from evalview.evaluators.output_evaluator import InvalidJudgeScoreError, OutputEvaluator
+from evalview.evaluators.output_evaluator import (
+    InvalidJudgeScoreError,
+    JudgeUnavailableError,
+    OutputEvaluator,
+)
 
 UNUSABLE_REPLIES: List[Dict[str, Any]] = [
     {"score": 150, "rationale": "excellent"},
@@ -162,6 +166,15 @@ async def test_unusable_cached_entry_asks_the_judge_again():
     assert cache.get(key) == {"score": 90, "rationale": "fresh"}
 
 
+async def test_wrong_answer_cannot_pass_when_the_judge_does_not_run() -> None:
+    """Text matching gave this answer 100/100 when the judge call failed (#296)."""
+    evaluator = _evaluator([TypeError("unexpected 'temperature'")])
+    with pytest.raises(JudgeUnavailableError, match="unexpected 'temperature'"):
+        await evaluator.evaluate(
+            _single_turn_case(), _trace("The capital of France is Berlin, not Paris.")
+        )
+
+
 async def test_unusable_score_does_not_raise_billing_warning():
     """A score such as 402 is not an HTTP 402 billing error."""
     evaluator = _evaluator({"score": 402, "rationale": "upgrade your plan"})
@@ -199,11 +212,10 @@ async def test_multi_turn_valid_scores_are_weighted():
     assert result.score == 67.3
 
 
-async def test_multi_turn_provider_outage_marks_turn_unavailable():
-    evaluator = _evaluator([{"score": 40}, RuntimeError("network unavailable")])
-    result = await evaluator.evaluate(_multi_turn_case(), _multi_turn_trace())
-    assert result.score == 45.5
-    assert "Judge unavailable" in result.rationale
+async def test_multi_turn_provider_outage_prevents_a_verdict() -> None:
+    evaluator = _evaluator([{"score": 100}, RuntimeError("network unavailable")])
+    with pytest.raises(JudgeUnavailableError, match="network unavailable"):
+        await evaluator.evaluate(_multi_turn_case(), _multi_turn_trace())
 
 
 @pytest.mark.parametrize("reply", UNUSABLE_REPLIES, ids=lambda r: repr(r.get("score", "missing")))

@@ -233,6 +233,9 @@ adapter_config:
    ```bash
    export OPENAI_API_KEY=sk-...
    ```
+   If a judge is configured but cannot run, the test fails with
+   `LLM judge could not run (...)`. Fix the cause shown in the message, or use
+   `--no-judge` for deterministic scoring.
 
 ### Wrong tools detected
 
