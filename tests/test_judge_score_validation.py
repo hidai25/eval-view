@@ -14,6 +14,8 @@ from evalview.core.types import (
     ExecutionTrace,
     ExpectedBehavior,
     ExpectedOutput,
+    StepMetrics,
+    StepTrace,
     TestCase,
     TestInput,
     Thresholds,
@@ -48,20 +50,25 @@ def _single_turn_case() -> TestCase:
     )
 
 
-def _trace(final_output: str, turns: Any = None) -> ExecutionTrace:
+def _trace(final_output: str, turns: Any = None, steps: Any = None) -> ExecutionTrace:
     now = datetime.now()
     return ExecutionTrace(
         session_id="s",
         start_time=now,
         end_time=now,
-        steps=[],
+        steps=steps or [],
         final_output=final_output,
         metrics=ExecutionMetrics(total_cost=0.0, total_latency=0.0),
         turns=turns,
     )
 
 
-def _evaluator(replies: Any, cache: Any = None) -> OutputEvaluator:
+def _evaluator(
+    replies: Any,
+    cache: Any = None,
+    provider: LLMProvider = LLMProvider.OPENAI,
+    model: str = "judge-a",
+) -> OutputEvaluator:
     with patch("evalview.evaluators.output_evaluator.LLMClient") as client_cls:
         mock = AsyncMock()
         if isinstance(replies, list):
@@ -69,6 +76,8 @@ def _evaluator(replies: Any, cache: Any = None) -> OutputEvaluator:
         else:
             mock.return_value = replies
         client_cls.return_value.chat_completion = mock
+        client_cls.return_value.provider = provider
+        client_cls.return_value.model = model
         return OutputEvaluator(cache=cache)
 
 
@@ -149,16 +158,49 @@ async def test_legacy_placeholder_is_ignored_and_genuine_zero_is_cached(tmp_path
     reopened.llm_client.chat_completion.assert_not_awaited()
 
 
+@pytest.mark.parametrize("judge", [{"model": "judge-b"}, {"provider": LLMProvider.ANTHROPIC}])
+async def test_another_judge_does_not_reuse_the_score(judge):
+    """The key left out the judge, so a new model got the old model's score (#300)."""
+    cache = JudgeCache(ttl=0)
+    first = _evaluator({"score": 55, "rationale": "first judge"}, cache)
+    await first.evaluate(_single_turn_case(), _trace("Lyon."))
+    other = _evaluator({"score": 90, "rationale": "other judge"}, cache, **judge)
+    result = await other.evaluate(_single_turn_case(), _trace("Lyon."))
+    assert (result.score, result.rationale) == (90, "other judge")
+
+
+async def test_other_tool_results_do_not_reuse_the_score():
+    """The judge treats tool results as ground truth, so they are part of the key."""
+
+    def step(output: str) -> StepTrace:
+        return StepTrace(
+            step_id="1",
+            step_name="search",
+            tool_name="search",
+            parameters={},
+            output=output,
+            success=True,
+            metrics=StepMetrics(latency=0.0, cost=0.0),
+        )
+
+    evaluator = _evaluator(
+        [{"score": 90, "rationale": "grounded"}, {"score": 20, "rationale": "contradicted"}],
+        JudgeCache(ttl=0),
+    )
+    scores = [
+        (await evaluator.evaluate(_single_turn_case(), _trace("Lyon.", steps=[step(o)]))).score
+        for o in ("Lyon", "Paris", "Lyon")
+    ]
+    assert scores == [90, 20, 90]
+
+
 async def test_unusable_cached_entry_asks_the_judge_again():
     cache = JudgeCache(ttl=0)
-    evaluator = _evaluator({"score": 90, "rationale": "fresh"}, cache)
-    key = JudgeCache.make_key(
-        test_name="capital",
-        query="What is the capital of France?",
-        output_text="Lyon.",
-        contains=["Paris"],
-        not_contains=None,
+    evaluator = _evaluator(
+        [{"score": 10, "rationale": "first"}, {"score": 90, "rationale": "fresh"}], cache
     )
+    await evaluator.evaluate(_single_turn_case(), _trace("Lyon."))
+    (key,) = cache._memory
     cache.put(key, {"score": 150, "rationale": "stale"})
     result = await evaluator.evaluate(_single_turn_case(), _trace("Lyon."))
     assert result.score == 90
