@@ -454,30 +454,7 @@ class OutputEvaluator:
             it — otherwise cache hits will silently return stale scores for
             evaluations with different criteria.
         """
-        # Build cache key upfront so both the lookup and store use the same key.
         expected_output = test_case.expected.output_model()
-        cache_key: Optional[str] = None
-        if self.cache is not None:
-            from evalview.core.judge_cache import JudgeCache
-
-            contains = expected_output.contains if expected_output else None
-            not_contains = expected_output.not_contains if expected_output else None
-            cache_key = JudgeCache.make_key(
-                test_name=test_case.name,
-                query=test_case.input.query,
-                output_text=trace.final_output,
-                contains=contains,
-                not_contains=not_contains,
-            )
-            cached = self.cache.get(cache_key)
-            if cached is not None:
-                # Older versions cached judge replies unchecked; ask the
-                # judge again rather than reuse an unusable score.
-                try:
-                    _judge_score(cached)
-                    return cached
-                except InvalidJudgeScoreError:
-                    pass
 
         # Create unique boundary markers for the untrusted content
         start_boundary, end_boundary = create_safe_llm_boundary("agent_output")
@@ -527,6 +504,34 @@ Return ONLY a JSON object with:
                 output_str = output_str[:2000] + "... (truncated)"
             tool_context_parts.append(f"[{step.tool_name}]: {output_str}")
         tool_context = "\n\n".join(tool_context_parts) if tool_context_parts else "(no tools used)"
+
+        # Build cache key upfront so both the lookup and store use the same key.
+        cache_key: Optional[str] = None
+        if self.cache is not None:
+            from evalview.core.judge_cache import JudgeCache
+
+            contains = expected_output.contains if expected_output else None
+            not_contains = expected_output.not_contains if expected_output else None
+            cache_key = JudgeCache.make_key(
+                test_name=test_case.name,
+                query=test_case.input.query,
+                output_text=trace.final_output,
+                contains=contains,
+                not_contains=not_contains,
+                provider=self.llm_client.provider.value,
+                model=self.llm_client.model,
+                system_prompt=system_prompt,
+                tool_context=tool_context,
+            )
+            cached = self.cache.get(cache_key)
+            if cached is not None:
+                # Older versions cached judge replies unchecked; ask the
+                # judge again rather than reuse an unusable score.
+                try:
+                    _judge_score(cached)
+                    return cached
+                except InvalidJudgeScoreError:
+                    pass
 
         user_prompt = f"""Evaluate the following agent response:
 

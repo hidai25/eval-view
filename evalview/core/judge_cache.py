@@ -1,4 +1,4 @@
-"""SQLite cache for LLM judge responses, keyed on (test, query, output, criteria).
+"""SQLite cache for LLM judge responses, keyed on (judge, test, query, output, criteria).
 
 Prevents duplicate API calls when ``--runs N`` evaluates the same output repeatedly.
 """
@@ -119,11 +119,17 @@ class JudgeCache:
         output_text: str,
         contains: Optional[list] = None,
         not_contains: Optional[list] = None,
+        provider: str = "",
+        model: str = "",
+        system_prompt: str = "",
+        tool_context: str = "",
     ) -> str:
         """Build a deterministic cache key from the full evaluation context.
 
         Includes test name, query, output, and all criteria fields to
         prevent collisions between different test cases with the same output.
+        The judge (provider, model and system prompt) and the tool results it
+        sees are included too, since they change the score.
         """
         parts = [
             # Legacy entries could store a missing score as a genuine zero.
@@ -133,6 +139,9 @@ class JudgeCache:
             f"output:{output_text}",
             f"contains:{','.join(sorted(contains or []))}",
             f"not_contains:{','.join(sorted(not_contains or []))}",
+            f"judge:{provider}/{model}",
+            f"system_prompt:{system_prompt}",
+            f"tools:{tool_context}",
         ]
         raw = "|".join(parts)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
